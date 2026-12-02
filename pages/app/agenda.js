@@ -223,7 +223,7 @@ function TabelaEntrevistas({ entrevistas, reagendandoId, setReagendandoId, pesso
                     '—'
                   )}
                 </td>
-                <td className="row-sub">{e.vagas?.titulo || '—'}</td>
+                <td className="row-sub">{e.vagas?.titulo || e.candidatos?.vagas?.titulo || '—'}</td>
                 <td className="row-sub">{(e.rodada || 1) === 2 ? '2ª entrevista' : '1ª entrevista'}</td>
                 <td>
                   {presencial ? (

@@ -24,6 +24,11 @@ export default async function handler(req, res) {
     res.status(400).json({ error: 'Dados incompletos.' });
     return;
   }
+  // Sem telefone não dá pra confirmar a entrevista nem chamar no WhatsApp pela Agenda.
+  if (String(telefone || '').replace(/\D/g, '').length < 10) {
+    res.status(400).json({ error: 'Informe seu telefone com DDD (WhatsApp).' });
+    return;
+  }
 
   const db = supabaseAdmin();
 
