@@ -15,6 +15,7 @@ import {
   classificarLocalidade,
 } from '../../lib/domain';
 import { Icon } from '../../components/icons';
+import { leadsChamadosPorDia } from '../../lib/relatorios';
 
 const LABEL_TIPO_EVENTO = {
   criado: 'Lead cadastrado',
@@ -1552,18 +1553,20 @@ export default function Leads({ leads, vagas, eventos, candidatos, baseUrl, erro
     }
   }
 
-  const hojeStr = new Date().toISOString().slice(0, 10);
-  const contatosHoje = eventos.filter((e) => e.tipo === 'status' && e.criado_em?.slice(0, 10) === hojeStr).length;
+  // Mesma regra da Agenda ("Leads chamados"): leads que passaram para Em tratamento no dia,
+  // cada lead uma vez, no dia de São Paulo. Revisões em massa de status não contam.
+  const diaSpDe = (d) => new Date(d.getTime() - 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const chamadosPorDia = leadsChamadosPorDia(eventos);
+  const hojeStr = diaSpDe(new Date());
+  const contatosHoje = chamadosPorDia.get(hojeStr)?.size || 0;
 
   const diasRecentes = [];
   for (let i = 13; i >= 0; i--) {
-    const d = new Date();
-    d.setDate(d.getDate() - i);
-    diasRecentes.push(d.toISOString().slice(0, 10));
+    diasRecentes.push(diaSpDe(new Date(Date.now() - i * 24 * 60 * 60 * 1000)));
   }
   const contatosPorDia = diasRecentes.map((iso) => ({
     iso,
-    total: eventos.filter((e) => e.tipo === 'status' && e.criado_em?.slice(0, 10) === iso).length,
+    total: chamadosPorDia.get(iso)?.size || 0,
   }));
 
   return (
@@ -1718,9 +1721,9 @@ export default function Leads({ leads, vagas, eventos, candidatos, baseUrl, erro
           <div className="sub">Já em contato, sem decisão ainda</div>
         </div>
         <div className="stat">
-          <div className="label">Contatos hoje</div>
+          <div className="label">Leads chamados hoje</div>
           <div className="value num">{contatosHoje}</div>
-          <div className="sub">Mudanças de status registradas hoje</div>
+          <div className="sub">Leads que passaram para Em tratamento</div>
         </div>
         <div className="stat">
           <div className="label">Taxa de conversão</div>
@@ -1745,8 +1748,8 @@ export default function Leads({ leads, vagas, eventos, candidatos, baseUrl, erro
       </div>
 
       <div className="section-head">
-        <h2>Contatos por dia</h2>
-        <p>Últimos 14 dias — cada mudança de status conta como um contato realizado</p>
+        <h2>Leads chamados por dia</h2>
+        <p>Últimos 14 dias — leads que passaram para Em tratamento no dia (mesma contagem da Agenda)</p>
       </div>
       <div className="card card-pad" style={{ overflowX: 'auto' }}>
         <div style={{ display: 'flex', gap: 10, minWidth: 560 }}>
