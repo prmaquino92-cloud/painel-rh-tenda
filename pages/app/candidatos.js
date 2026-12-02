@@ -128,7 +128,7 @@ function CadastroManualForm({ vagas, onCancel, souAdmin }) {
 function AvaliarForm(props) {
   return (
     <tr>
-      <td colSpan={7} style={{ background: 'var(--surface-2, #f7f7fa)', padding: 0 }}>
+      <td colSpan={4} style={{ background: 'var(--surface-2, #f7f7fa)', padding: 0 }}>
         <AvaliarFormFields {...props} />
       </td>
     </tr>
@@ -138,7 +138,7 @@ function AvaliarForm(props) {
 function ReagendarRodada2Form(props) {
   return (
     <tr>
-      <td colSpan={7} style={{ background: 'var(--surface-2, #f7f7fa)', padding: 0 }}>
+      <td colSpan={4} style={{ background: 'var(--surface-2, #f7f7fa)', padding: 0 }}>
         <ReagendarRodada2FormFields {...props} />
       </td>
     </tr>
@@ -148,7 +148,7 @@ function ReagendarRodada2Form(props) {
 function DefinirEquipeForm(props) {
   return (
     <tr>
-      <td colSpan={7} style={{ background: 'var(--surface-2, #f7f7fa)', padding: 0 }}>
+      <td colSpan={4} style={{ background: 'var(--surface-2, #f7f7fa)', padding: 0 }}>
         <DefinirEquipeFormFields {...props} />
       </td>
     </tr>
@@ -158,7 +158,7 @@ function DefinirEquipeForm(props) {
 function VagaForm(props) {
   return (
     <tr>
-      <td colSpan={7} style={{ background: 'var(--surface-2, #f7f7fa)', padding: 0 }}>
+      <td colSpan={4} style={{ background: 'var(--surface-2, #f7f7fa)', padding: 0 }}>
         <VagaFormFields {...props} />
       </td>
     </tr>
@@ -410,33 +410,24 @@ export default function Candidatos({ candidatos, vagas, pessoas, unidades, baseU
       {showCorrigirRealizada ? <CorrigirStatusRealizada /> : null}
       {showManual ? <CadastroManualForm vagas={vagas} onCancel={() => setShowManual(false)} souAdmin={souAdmin} /> : null}
       <div className="tabs" style={{ marginTop: 16, flexWrap: 'wrap' }}>
-        <button
-          type="button"
-          className={`btn btn-sm ${abaCandidatos === 'todos' ? 'btn-primary' : 'btn-ghost'}`}
-          onClick={() => setAbaCandidatos('todos')}
-        >
-          Todos
-        </button>
-        <button
-          type="button"
-          className={`btn btn-sm ${abaCandidatos === 'nao_compareceu_cancelou' ? 'btn-primary' : 'btn-ghost'}`}
-          onClick={() => setAbaCandidatos('nao_compareceu_cancelou')}
-        >
-          Não compareceu/Cancelou ({naoCompareceuCancelou.length})
-        </button>
-        {Object.entries(STATUS_CANDIDATO).map(([k, v]) => (
+        {[
+          { k: 'todos', label: 'Todos', n: null },
+          { k: 'nao_compareceu_cancelou', label: 'Não compareceu/Cancelou', n: naoCompareceuCancelou.length },
+          ...Object.entries(STATUS_CANDIDATO).map(([k, v]) => ({ k, label: v.label, n: porEtapa[k].length })),
+        ].map(({ k, label, n }) => (
           <button
             key={k}
             type="button"
-            className={`btn btn-sm ${abaCandidatos === k ? 'btn-primary' : 'btn-ghost'}`}
+            className={`btn btn-sm ${abaCandidatos === k ? 'btn-primary' : 'btn-ghost'}${n === 0 && abaCandidatos !== k ? ' tab-vazia' : ''}`}
             onClick={() => setAbaCandidatos(k)}
           >
-            {v.label} ({porEtapa[k].length})
+            {label}
+            {n !== null ? <span className="tab-count">{n}</span> : null}
           </button>
         ))}
       </div>
       <div className="card" style={{ marginTop: 16 }}>
-        <div className="card-pad" style={{ paddingBottom: 0 }}>
+        <div className="card-pad" style={{ paddingBottom: 6 }}>
           <div className="toolbar">
             <input className="input" placeholder="Buscar candidato" value={busca} onChange={(e) => setBusca(e.target.value)} style={{ flex: 1, minWidth: 210 }} />
             <select className="input" value={fVaga} onChange={(e) => setFVaga(e.target.value)}>
@@ -467,16 +458,13 @@ export default function Candidatos({ candidatos, vagas, pessoas, unidades, baseU
                 : 'Nenhum candidato encontrado neste filtro.'}
             </div>
           ) : (
-            <table>
+            <table className="tabela-candidatos">
               <thead>
                 <tr>
                   <th>Candidato</th>
-                  <th>Vaga</th>
-                  <th>1ª entrevista (você)</th>
+                  <th>Vaga e 1ª entrevista (você)</th>
                   <th>Status</th>
                   <th>Avaliação e próxima etapa</th>
-                  <th>Contratação</th>
-                  <th>Recebido</th>
                 </tr>
               </thead>
               <tbody>
@@ -550,30 +538,32 @@ export default function Candidatos({ candidatos, vagas, pessoas, unidades, baseU
                       />
                     );
                   }
+                  // Linha enxuta: 4 colunas que cabem na tela. "Recebido" foi pra baixo do nome, a 1ª entrevista pra baixo da vaga e a
+                  // antiga coluna "Contratação" virou parte de "Avaliação e próxima etapa" — o texto
+                  // de espera que ela repetia ("Aguardando avaliação"…) já está no Status da linha.
+                  // Parecer e feedback longos ficam em 2 linhas; o texto completo aparece ao passar
+                  // o mouse e na página do candidato.
                   return (
                     <tr key={c.id}>
-                      <td>
-                        <Link href={`/app/candidatos/${c.id}`} className="cell-person" style={{ textDecoration: 'none', color: 'inherit' }}>
+                      <td className="col-cand">
+                        <div className="cell-person" style={{ alignItems: 'flex-start' }}>
                           <div className="mini-avatar">{initials(c.nome)}</div>
-                          <div>
-                            <div className="row-title" style={{ textDecoration: 'underline', textDecorationColor: 'var(--border, #ddd)' }}>
+                          <div style={{ minWidth: 0 }}>
+                            <Link href={`/app/candidatos/${c.id}`} className="cand-nome">
                               {c.nome}
+                            </Link>
+                            <div className="row-sub">{c.email || 'Sem e-mail'}</div>
+                            <div className="row-sub">
+                              {ORIGEM_LABEL[c.origem] || ORIGEM_LABEL.outro} · recebido {fmtData(c.criado_em?.slice(0, 10))}
                             </div>
-                            <div className="row-sub">{c.email || '—'}</div>
-                            <div className="row-sub">{ORIGEM_LABEL[c.origem] || ORIGEM_LABEL.outro}</div>
                           </div>
-                        </Link>
+                        </div>
                       </td>
-                      <td>
+                      <td className="col-vaga">
                         {c.vaga_id ? (
                           <>
                             <div>{vagaTitulo(c.vaga_id)}</div>
-                            <button
-                              className="btn btn-ghost btn-sm"
-                              type="button"
-                              style={{ padding: '2px 0', height: 'auto', fontSize: 11.5 }}
-                              onClick={() => setVagaFormId(c.id)}
-                            >
+                            <button className="link-acao" type="button" style={{ marginTop: 2 }} onClick={() => setVagaFormId(c.id)}>
                               Alterar vaga
                             </button>
                           </>
@@ -582,223 +572,206 @@ export default function Candidatos({ candidatos, vagas, pessoas, unidades, baseU
                             Definir vaga
                           </button>
                         )}
+                        <div className="row-sub" style={{ marginTop: 8 }}>
+                          1ª entrevista:{' '}
+                          {c.entrevista ? (
+                            <b style={{ color: 'var(--ink)', fontWeight: 600 }}>
+                              {fmtData(c.entrevista.data)} · {c.entrevista.hora?.slice(0, 5)}
+                            </b>
+                          ) : (
+                            'não agendada'
+                          )}
+                        </div>
                       </td>
-                      <td>
-                        {c.entrevista ? (
-                          `${fmtData(c.entrevista.data)} · ${c.entrevista.hora?.slice(0, 5)}`
-                        ) : (
-                          <span className="row-sub">Não agendada</span>
-                        )}
-                      </td>
-                      <td>
+                      <td className="col-status">
                         <span className={`pill ${st.cls}`}>
                           <span className="pill-dot" />
                           {st.label}
                         </span>
                       </td>
-                      <td style={{ maxWidth: 260 }}>
-                        {jaAvaliado ? (
-                          <div style={{ fontSize: 12.3 }}>
-                            <div className="row-sub" style={{ marginBottom: 4 }}>
-                              {c.parecer.length > 90 ? `${c.parecer.slice(0, 90)}…` : c.parecer}
-                            </div>
-                            {c.entrevistaRodada2 ? (
-                              <div>
-                                2ª entrevista: {fmtData(c.entrevistaRodada2.data)} · {c.entrevistaRodada2.hora?.slice(0, 5)} com{' '}
-                                {pessoaById(c.entrevistaRodada2.gerente_id)?.nome || '—'} ({unidadeById(c.entrevistaRodada2.unidade_id)?.nome || '—'})
-                                {rodada2PrecisaAcao ? (
-                                  <div className="row-sub" style={{ marginTop: 3, color: 'var(--danger)' }}>
-                                    {c.entrevistaRodada2.status === 'cancelada' ? 'Entrevista cancelada' : 'Não compareceu'} — reagende ou
-                                    descarte na{' '}
-                                    <Link href="/app/agenda" style={{ textDecoration: 'underline' }}>
-                                      Agenda
-                                    </Link>
-                                    .
+                      <td className="col-etapa">
+                        <div className="etapa-bloco">
+                          {jaAvaliado ? (
+                            <>
+                              <div className="row-sub clamp-2" title={c.parecer}>
+                                {c.parecer}
+                              </div>
+                              {c.entrevistaRodada2 ? (
+                                <>
+                                  <div>
+                                    <div className="etapa-rotulo">2ª entrevista</div>
+                                    <div>
+                                      {fmtData(c.entrevistaRodada2.data)} · {c.entrevistaRodada2.hora?.slice(0, 5)}
+                                    </div>
+                                    <div className="row-sub">
+                                      {pessoaById(c.entrevistaRodada2.gerente_id)?.nome || '—'} ·{' '}
+                                      {unidadeById(c.entrevistaRodada2.unidade_id)?.nome || '—'}
+                                    </div>
                                   </div>
-                                ) : c.entrevistaRodada2.feedback_em ? (
-                                  <div style={{ marginTop: 4 }}>
-                                    <span className={`pill ${FEEDBACK_DECISAO[c.entrevistaRodada2.feedback_decisao]?.cls || 'pill-muted'}`}>
-                                      <span className="pill-dot" />
-                                      {FEEDBACK_DECISAO[c.entrevistaRodada2.feedback_decisao]?.label || 'Feedback recebido'}
-                                    </span>
-                                    {c.entrevistaRodada2.feedback_texto ? (
-                                      <div className="row-sub" style={{ marginTop: 3 }}>
-                                        {c.entrevistaRodada2.feedback_texto.length > 90
-                                          ? `${c.entrevistaRodada2.feedback_texto.slice(0, 90)}…`
-                                          : c.entrevistaRodada2.feedback_texto}
-                                      </div>
-                                    ) : null}
-                                  </div>
-                                ) : gerenteNaoAvaliou ? (
-                                  <div className="row-sub" style={{ marginTop: 3, color: 'var(--danger)' }}>
-                                    Gerente não avaliou — decida você mesmo abaixo
-                                  </div>
-                                ) : decididoSemGerente ? (
-                                  <div className="row-sub" style={{ marginTop: 3 }}>
-                                    Decidido por você (RH) — gerente não respondeu pela plataforma
-                                  </div>
-                                ) : (
-                                  <div className="row-sub" style={{ marginTop: 3 }}>Aguardando feedback do gerente</div>
-                                )}
-                                {!rodada2PrecisaAcao && !c.entrevistaRodada2.feedback_em && c.entrevistaRodada2.feedback_token ? (
-                                  <button
-                                    type="button"
-                                    className="btn btn-ghost btn-sm"
-                                    style={{ marginTop: 4, fontSize: 11, padding: '2px 6px' }}
-                                    title="Copia o link onde o gerente deixa o parecer — útil se o convite do Google não chegou pra ele"
-                                    onClick={() => copiarLinkAvaliacao(c.entrevistaRodada2.id, c.entrevistaRodada2.feedback_token)}
-                                  >
-                                    {linkCopiadoId === c.entrevistaRodada2.id ? 'Link copiado ✓' : 'Copiar link de avaliação do gerente'}
-                                  </button>
-                                ) : null}
-                                {!c.entrevistaRodada2.feedback_em && c.status === 'segunda_entrevista_agendada' ? (
-                                  <form
-                                    method="POST"
-                                    action={`/api/candidatos/${c.id}/desfazer-avaliacao`}
-                                    style={{ marginTop: 4 }}
-                                    onSubmit={(ev) => {
-                                      if (
-                                        !window.confirm(
-                                          'Desfazer essa avaliação? Apaga o parecer e a 2ª entrevista marcada, e volta o candidato pra "Entrevistado" pra avaliar de novo. Não dá pra desfazer essa ação.'
-                                        )
-                                      ) {
-                                        ev.preventDefault();
-                                      }
-                                    }}
-                                  >
-                                    <button
-                                      type="submit"
-                                      className="btn btn-ghost btn-sm"
-                                      style={{ fontSize: 11, padding: '2px 6px', color: 'var(--danger)' }}
-                                      title="Pra quando a avaliação/2ª entrevista foi marcada no candidato errado por engano"
-                                    >
-                                      Desfazer avaliação
+                                  {rodada2PrecisaAcao ? (
+                                    <div className="texto-alerta">
+                                      {c.entrevistaRodada2.status === 'cancelada' ? 'Entrevista cancelada' : 'Não compareceu'} — reagende ou
+                                      descarte na{' '}
+                                      <Link href="/app/agenda" style={{ textDecoration: 'underline' }}>
+                                        Agenda
+                                      </Link>
+                                      .
+                                    </div>
+                                  ) : c.entrevistaRodada2.feedback_em ? (
+                                    <div>
+                                      <span className={`pill ${FEEDBACK_DECISAO[c.entrevistaRodada2.feedback_decisao]?.cls || 'pill-muted'}`}>
+                                        <span className="pill-dot" />
+                                        {FEEDBACK_DECISAO[c.entrevistaRodada2.feedback_decisao]?.label || 'Feedback recebido'}
+                                      </span>
+                                      {c.entrevistaRodada2.feedback_texto ? (
+                                        <div className="row-sub clamp-2" style={{ marginTop: 4 }} title={c.entrevistaRodada2.feedback_texto}>
+                                          {c.entrevistaRodada2.feedback_texto}
+                                        </div>
+                                      ) : null}
+                                    </div>
+                                  ) : gerenteNaoAvaliou ? (
+                                    <div className="texto-alerta">Gerente não avaliou — decida você mesmo</div>
+                                  ) : decididoSemGerente ? (
+                                    <div className="row-sub">Decidido por você (RH) — gerente não respondeu pela plataforma</div>
+                                  ) : (
+                                    <div className="row-sub">Aguardando feedback do gerente</div>
+                                  )}
+                                  {c.status === 'aguardando_rh' || c.status === 'aguardando_candidato' || gerenteNaoAvaliou ? (
+                                    <div className="etapa-acoes">
+                                      <form method="POST" action={`/api/candidatos/${c.id}/resolver`}>
+                                        <input type="hidden" name="decisao" value="aprovado" />
+                                        <button className="btn btn-outline btn-sm" type="submit">
+                                          Aprovar
+                                        </button>
+                                      </form>
+                                      <form method="POST" action={`/api/candidatos/${c.id}/resolver`}>
+                                        <input type="hidden" name="decisao" value="declinado" />
+                                        <button className="btn btn-ghost btn-sm" type="submit" style={{ color: 'var(--danger)' }}>
+                                          Reprovar
+                                        </button>
+                                      </form>
+                                    </div>
+                                  ) : null}
+                                  {(!rodada2PrecisaAcao && !c.entrevistaRodada2.feedback_em && c.entrevistaRodada2.feedback_token) ||
+                                  (!c.entrevistaRodada2.feedback_em && c.status === 'segunda_entrevista_agendada') ? (
+                                    <div className="etapa-acoes" style={{ gap: 14 }}>
+                                      {!rodada2PrecisaAcao && !c.entrevistaRodada2.feedback_em && c.entrevistaRodada2.feedback_token ? (
+                                        <button
+                                          type="button"
+                                          className="link-acao"
+                                          title="Copia o link onde o gerente deixa o parecer — útil se o convite do Google não chegou pra ele"
+                                          onClick={() => copiarLinkAvaliacao(c.entrevistaRodada2.id, c.entrevistaRodada2.feedback_token)}
+                                        >
+                                          {linkCopiadoId === c.entrevistaRodada2.id ? 'Link copiado ✓' : 'Copiar link do gerente'}
+                                        </button>
+                                      ) : null}
+                                      {!c.entrevistaRodada2.feedback_em && c.status === 'segunda_entrevista_agendada' ? (
+                                        <form
+                                          method="POST"
+                                          action={`/api/candidatos/${c.id}/desfazer-avaliacao`}
+                                          onSubmit={(ev) => {
+                                            if (
+                                              !window.confirm(
+                                                'Desfazer essa avaliação? Apaga o parecer e a 2ª entrevista marcada, e volta o candidato pra "Entrevistado" pra avaliar de novo. Não dá pra desfazer essa ação.'
+                                              )
+                                            ) {
+                                              ev.preventDefault();
+                                            }
+                                          }}
+                                        >
+                                          <button
+                                            type="submit"
+                                            className="link-acao perigo"
+                                            title="Pra quando a avaliação/2ª entrevista foi marcada no candidato errado por engano"
+                                          >
+                                            Desfazer avaliação
+                                          </button>
+                                        </form>
+                                      ) : null}
+                                    </div>
+                                  ) : null}
+                                  {c.status === 'declinado' ? (
+                                    <div>
+                                      <button type="button" className="btn btn-outline btn-sm" onClick={() => setReagendarRodada2Id(c.id)}>
+                                        Candidato retornou — marcar nova 2ª entrevista
+                                      </button>
+                                    </div>
+                                  ) : null}
+                                </>
+                              ) : c.status === 'declinado' ? (
+                                <>
+                                  <div>Descartado após a 1ª entrevista.</div>
+                                  <div>
+                                    <button type="button" className="btn btn-outline btn-sm" onClick={() => setReagendarRodada2Id(c.id)}>
+                                      Candidato retornou — marcar nova 2ª entrevista
                                     </button>
-                                  </form>
-                                ) : null}
-                                {c.status === 'aguardando_rh' || c.status === 'aguardando_candidato' || gerenteNaoAvaliou ? (
-                                  <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
-                                    <form method="POST" action={`/api/candidatos/${c.id}/resolver`}>
-                                      <input type="hidden" name="decisao" value="aprovado" />
-                                      <button className="btn btn-outline btn-sm" type="submit">
-                                        Aprovar
-                                      </button>
-                                    </form>
-                                    <form method="POST" action={`/api/candidatos/${c.id}/resolver`}>
-                                      <input type="hidden" name="decisao" value="declinado" />
-                                      <button className="btn btn-ghost btn-sm" type="submit" style={{ color: 'var(--danger)' }}>
-                                        Reprovar
-                                      </button>
-                                    </form>
                                   </div>
-                                ) : null}
-                                {c.status === 'declinado' ? (
-                                  <button
-                                    type="button"
-                                    className="btn btn-outline btn-sm"
-                                    style={{ marginTop: 6 }}
-                                    onClick={() => setReagendarRodada2Id(c.id)}
-                                  >
-                                    Candidato retornou — marcar nova 2ª entrevista
-                                  </button>
-                                ) : null}
-                              </div>
-                            ) : c.status === 'declinado' ? (
-                              <div>
-                                Descartado após a 1ª entrevista.
-                                <div style={{ marginTop: 6 }}>
-                                  <button
-                                    type="button"
-                                    className="btn btn-outline btn-sm"
-                                    onClick={() => setReagendarRodada2Id(c.id)}
-                                  >
-                                    Candidato retornou — marcar nova 2ª entrevista
-                                  </button>
-                                </div>
-                              </div>
-                            ) : c.status === 'aguardando_agenda_2a' ? (
-                              <div>
-                                Aguardando definição de agenda para a 2ª entrevista.
-                                <div style={{ marginTop: 6 }}>
-                                  <button type="button" className="btn btn-outline btn-sm" onClick={() => setAvaliarId(c.id)}>
-                                    Marcar 2ª entrevista agora
-                                  </button>
-                                </div>
-                              </div>
-                            ) : null}
-                          </div>
-                        ) : podeAvaliar ? (
-                          <button className="btn btn-outline btn-sm" type="button" onClick={() => setAvaliarId(c.id)}>
-                            Registrar avaliação
-                          </button>
-                        ) : entrevistaCancelada || entrevistaFaltou ? (
-                          <div>
-                            <span className="row-sub" style={{ color: 'var(--danger)' }}>
-                              {entrevistaCancelada ? 'Entrevista cancelada' : 'Não compareceu'} — aguardando avaliação
-                            </span>
-                            <div className="row-sub" style={{ marginTop: 2 }}>
-                              Reagende ou descarte na{' '}
+                                </>
+                              ) : c.status === 'aguardando_agenda_2a' ? (
+                                <>
+                                  <div>Falta definir gerente e data da 2ª entrevista.</div>
+                                  <div>
+                                    <button type="button" className="btn btn-outline btn-sm" onClick={() => setAvaliarId(c.id)}>
+                                      Marcar 2ª entrevista agora
+                                    </button>
+                                  </div>
+                                </>
+                              ) : null}
+                            </>
+                          ) : podeAvaliar ? (
+                            <div>
+                              <button className="btn btn-outline btn-sm" type="button" onClick={() => setAvaliarId(c.id)}>
+                                Registrar avaliação
+                              </button>
+                            </div>
+                          ) : entrevistaCancelada || entrevistaFaltou ? (
+                            <div className="texto-alerta">
+                              {entrevistaCancelada ? 'Entrevista cancelada' : 'Não compareceu'} — reagende ou descarte na{' '}
                               <Link href="/app/agenda" style={{ textDecoration: 'underline' }}>
                                 Agenda
                               </Link>
                               .
                             </div>
-                          </div>
-                        ) : (
-                          <span className="row-sub">Aguardando a 1ª entrevista</span>
-                        )}
+                          ) : (
+                            <span className="row-sub">Aguardando a 1ª entrevista</span>
+                          )}
+                          {c.status === 'aprovado' ? (
+                            pessoaCorretor ? (
+                              <div>
+                                <div className="etapa-rotulo">Equipe</div>
+                                <div>
+                                  {pessoaById(pessoaCorretor.superior_id)?.nome || '—'}{' '}
+                                  <button className="link-acao" type="button" style={{ marginLeft: 6 }} onClick={() => setEquipeId(c.id)}>
+                                    Alterar equipe
+                                  </button>
+                                </div>
+                              </div>
+                            ) : (
+                              <div className="etapa-acoes">
+                                <button className="btn btn-primary btn-sm" type="button" onClick={() => setEquipeId(c.id)}>
+                                  Confirmar contratação
+                                </button>
+                                <form
+                                  method="POST"
+                                  action={`/api/candidatos/${c.id}/resolver`}
+                                  onSubmit={(ev) => {
+                                    if (
+                                      !window.confirm('Reprovar esse candidato? Ele estava aprovado, mas a contratação ainda não foi confirmada.')
+                                    ) {
+                                      ev.preventDefault();
+                                    }
+                                  }}
+                                >
+                                  <input type="hidden" name="decisao" value="declinado" />
+                                  <button className="btn btn-ghost btn-sm" type="submit" style={{ color: 'var(--danger)' }}>
+                                    Reprovar
+                                  </button>
+                                </form>
+                              </div>
+                            )
+                          ) : null}
+                        </div>
                       </td>
-                      <td>
-                        {c.status !== 'aprovado' ? (
-                          <span className="row-sub">
-                            {c.status === 'segunda_entrevista_agendada' && gerenteNaoAvaliou
-                              ? 'Gerente não avaliou — decida você mesmo'
-                              : c.status === 'segunda_entrevista_agendada'
-                              ? 'Aguardando 2ª entrevista e feedback do gerente'
-                              : c.status === 'declinado'
-                              ? 'Candidato descartado'
-                              : c.status === 'aguardando_agenda_2a'
-                              ? 'Aguardando você definir gerente/data da 2ª entrevista'
-                              : c.status === 'aguardando_rh'
-                              ? 'Aguardando sua decisão (RH)'
-                              : c.status === 'aguardando_candidato'
-                              ? 'Aguardando decisão do candidato'
-                              : 'Aguardando avaliação'}
-                          </span>
-                        ) : pessoaCorretor ? (
-                          <div>
-                            <div className="row-title" style={{ fontSize: 12.8 }}>
-                              {pessoaById(pessoaCorretor.superior_id)?.nome || '—'}
-                            </div>
-                            <button className="btn btn-ghost btn-sm" type="button" onClick={() => setEquipeId(c.id)}>
-                              Alterar equipe
-                            </button>
-                          </div>
-                        ) : (
-                          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                            <button className="btn btn-outline btn-sm" type="button" onClick={() => setEquipeId(c.id)}>
-                              Confirmar contratação
-                            </button>
-                            <form
-                              method="POST"
-                              action={`/api/candidatos/${c.id}/resolver`}
-                              onSubmit={(ev) => {
-                                if (
-                                  !window.confirm('Reprovar esse candidato? Ele estava aprovado, mas a contratação ainda não foi confirmada.')
-                                ) {
-                                  ev.preventDefault();
-                                }
-                              }}
-                            >
-                              <input type="hidden" name="decisao" value="declinado" />
-                              <button className="btn btn-ghost btn-sm" type="submit" style={{ color: 'var(--danger)' }}>
-                                Reprovar
-                              </button>
-                            </form>
-                          </div>
-                        )}
-                      </td>
-                      <td className="row-sub">{fmtData(c.criado_em?.slice(0, 10))}</td>
                     </tr>
                   );
                 })}
