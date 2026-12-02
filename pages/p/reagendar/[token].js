@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
 import Head from 'next/head';
 import { getEntrevistaByReagendamentoToken } from '../../../lib/data';
+import { podeReagendarPeloLink } from '../../../lib/reagendamentoRegras';
+import { fmtData } from '../../../lib/domain';
 import { Icon } from '../../../components/icons';
 
 export default function Reagendar({ entrevista }) {
@@ -41,8 +43,8 @@ export default function Reagendar({ entrevista }) {
       <PublicShell titulo="Link inválido">
         <div className="public-card">
           <p>
-            Esse link de remarcação não é mais válido — ele pode já ter sido usado ou a entrevista pode já ter sido remarcada de outra
-            forma. Entre em contato com quem te enviou o e-mail.
+            Esse link de remarcação não está mais disponível — a entrevista pode já ter acontecido ou o processo foi encerrado.
+            Fale com a gente pelo WhatsApp que te enviou o link.
           </p>
         </div>
       </PublicShell>
@@ -169,6 +171,17 @@ export default function Reagendar({ entrevista }) {
           {entrevista.vagas?.titulo ? `Vaga: ${entrevista.vagas.titulo}. ` : ''}
           Confirme seus dados e escolha um novo horário — não é preciso preencher o cadastro de novo.
         </p>
+        {entrevista.status === 'agendada' ? (
+          <div className="meet-box" style={{ marginBottom: 16 }}>
+            {Icon.meet({ className: 'ic' })}
+            <div>
+              <b style={{ display: 'block', fontSize: 13 }}>Horário marcado hoje</b>
+              <span style={{ fontSize: 12, color: 'var(--ink-soft)' }}>
+                {fmtData(entrevista.data)} às {entrevista.hora?.slice(0, 5)} — ao confirmar um novo horário, este é substituído.
+              </span>
+            </div>
+          </div>
+        ) : null}
 
         {erro ? <div className="note" style={{ marginBottom: 14 }}>{erro}</div> : null}
 
@@ -277,11 +290,7 @@ function PublicShell({ titulo, children }) {
 export async function getServerSideProps(context) {
   const { token } = context.params;
   const entrevista = await getEntrevistaByReagendamentoToken(token);
-  const statusCandidato = entrevista?.candidatos?.status;
-  const podeRemarcar =
-    entrevista &&
-    (entrevista.status === 'nao_compareceu' ||
-      (entrevista.status === 'cancelada' && statusCandidato !== 'declinado' && statusCandidato !== 'contratado'));
+  const podeRemarcar = podeReagendarPeloLink(entrevista);
   if (!podeRemarcar) {
     return { props: { entrevista: null } };
   }

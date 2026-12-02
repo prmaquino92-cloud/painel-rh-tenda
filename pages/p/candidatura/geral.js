@@ -30,6 +30,8 @@ export default function CandidaturaGeral() {
   const [slotLabel, setSlotLabel] = useState('');
   const [concluido, setConcluido] = useState(false);
   const [meetLink, setMeetLink] = useState('');
+  const [linkReagendar, setLinkReagendar] = useState('');
+  const [jaCadastrado, setJaCadastrado] = useState(false);
 
   useEffect(() => {
     if (step === 2 && !dias && !carregandoSlots) {
@@ -111,6 +113,8 @@ export default function CandidaturaGeral() {
         return;
       }
       setMeetLink(json.meetLink || '');
+      setLinkReagendar(json.linkReagendar || '');
+      setJaCadastrado(Boolean(json.jaCadastrado));
       setConcluido(true);
     } catch {
       setErro('Falha de conexão. Verifique sua internet e tente novamente.');
@@ -137,7 +141,14 @@ export default function CandidaturaGeral() {
           >
             {Icon.check({ className: 'ic' })}
           </div>
-          <h1 style={{ fontSize: 19, margin: '0 0 6px' }}>Candidatura enviada, {form.nome.split(' ')[0]}!</h1>
+          <h1 style={{ fontSize: 19, margin: '0 0 6px' }}>
+            {jaCadastrado ? 'Entrevista atualizada' : 'Candidatura enviada'}, {form.nome.split(' ')[0]}!
+          </h1>
+          {jaCadastrado ? (
+            <p style={{ fontSize: 12.5, color: 'var(--ink-soft)', margin: '0 0 8px' }}>
+              Você já tinha cadastro com a gente, então só atualizamos seus dados e o horário — nada foi duplicado.
+            </p>
+          ) : null}
           <p style={{ fontSize: 13, color: 'var(--ink-soft)', margin: '0 0 18px' }}>
             Sua entrevista com a Tenda Vendas foi marcada para <b>{slotLabel}</b>.
           </p>
@@ -160,6 +171,14 @@ export default function CandidaturaGeral() {
               )}
             </div>
           </div>
+          {linkReagendar ? (
+            <div className="note" style={{ textAlign: 'left', marginTop: 14, fontSize: 12.5 }}>
+              <b>Precisa trocar o horário?</b> Guarde este link — por ele você remarca a entrevista sem preencher o cadastro de novo:{' '}
+              <a href={linkReagendar} style={{ wordBreak: 'break-all' }}>
+                {linkReagendar}
+              </a>
+            </div>
+          ) : null}
         </div>
       </PublicShell>
     );

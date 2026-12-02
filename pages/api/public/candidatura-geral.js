@@ -1,6 +1,13 @@
 import { supabaseAdmin } from '../../../lib/supabase';
 import { isSlotBloqueado } from '../../../lib/domain';
 import { criarEventoComMeet, getBusyIntervals } from '../../../lib/google';
+import {
+  encontrarCandidatoExistente,
+  candidaturaNaFichaExistente,
+  garantirTokenReagendamento,
+  baseUrlDaRequisicao,
+  linkReagendamento,
+} from '../../../lib/reagendamento';
 
 // Versão do /api/public/candidatura que não exige uma vaga — usada pelo link genérico
 // (/p/candidatura/geral). O candidato entra com vaga_id nulo; Pedro define a vaga depois,
@@ -20,10 +27,23 @@ export default async function handler(req, res) {
 
   const db = supabaseAdmin();
 
+  // Mesma pessoa (telefone ou e-mail já cadastrado)? Então reaproveita a ficha dela em vez de
+  // criar um candidato duplicado no painel.
+  const existente = await encontrarCandidatoExistente(db, { telefone, email });
+
   // revalida disponibilidade no servidor antes de gravar (evita corrida entre dois candidatos)
   const [{ data: bloqueios }, { data: jaOcupado }] = await Promise.all([
     db.from('bloqueios').select('*'),
-    db.from('entrevistas').select('id').eq('data', iso).eq('hora', hora).maybeSingle(),
+    // ignora a própria entrevista da pessoa (caso ela escolha de novo o mesmo horário)
+    db
+      .from('entrevistas')
+      .select('id,candidato_id')
+      .eq('data', iso)
+      .eq('hora', hora)
+      .then(({ data, error }) => ({
+        data: (data || []).find((e) => !existente || e.candidato_id !== existente.id) || null,
+        error,
+      })),
   ]);
 
   if (jaOcupado || isSlotBloqueado(bloqueios || [], iso, hora)) {
@@ -47,6 +67,29 @@ export default async function handler(req, res) {
     }
   } catch {
     // se a checagem no Google falhar, segue com a validação local (não bloqueia o candidato)
+  }
+
+  if (existente) {
+    try {
+      const r = await candidaturaNaFichaExistente(db, {
+        existente,
+        dados: { nome, idade: idade ? Number(idade) : null, cidade: municipio, estado, cep, telefone, email, linkedin, instagram, facebook },
+        vagaId: null,
+        vagaTitulo: null,
+        iso,
+        hora,
+        lead: null,
+      });
+      res.status(200).json({
+        ok: true,
+        meetLink: r.meetLink,
+        jaCadastrado: true,
+        linkReagendar: linkReagendamento(baseUrlDaRequisicao(req), r.token),
+      });
+    } catch (e) {
+      res.status(500).json({ error: e.message });
+    }
+    return;
   }
 
   const { data: candidato, error: candErr } = await db
@@ -121,5 +164,6 @@ export default async function handler(req, res) {
       .eq('id', entrevista.id);
   }
 
-  res.status(200).json({ ok: true, meetLink });
+  const token = await garantirTokenReagendamento(db, entrevista);
+  res.status(200).json({ ok: true, meetLink, linkReagendar: linkReagendamento(baseUrlDaRequisicao(req), token) });
 }

@@ -39,11 +39,12 @@ export default async function handler(req, res) {
   }
 
   // reagendar sempre volta a entrevista pro status "agendada" (cobre o caso de reagendar uma
-  // que estava com "não compareceu" ou "cancelada") e invalida um eventual link de remarcação
-  // que o candidato tivesse recebido, já que agora foi remarcada por aqui.
+  // que estava com "não compareceu" ou "cancelada"). O link de remarcação do candidato continua
+  // o mesmo — ele vale enquanto a entrevista estiver agendada no futuro, então o candidato pode
+  // usá-lo de novo se precisar trocar o horário.
   const { error } = await sb
     .from('entrevistas')
-    .update({ data, hora, status: 'agendada', reagendamento_token: null })
+    .update({ data, hora, status: 'agendada' })
     .eq('id', id);
   if (error) {
     res.status(500).send(error.message);
