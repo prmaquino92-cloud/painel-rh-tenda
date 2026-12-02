@@ -35,7 +35,7 @@ function mensagemAbordagemPadrao(primeiroNome) {
 const MENSAGEM_ABORDAGEM_POR_ORIGEM = {
   leads_gerente_rafael: (primeiroNome) => {
     const saudacao = primeiroNome ? `Oi, ${primeiroNome}, tudo bem?` : 'Oi, tudo bem?';
-    return `${saudacao} Aqui é o Pedro, do RH da Tenda Vendas.\nTô conversando com alguns corretores aqui da região sobre um modelo em que a comissão cai em torno de 10 dias depois do ato — sem esperar a assinatura na Caixa.\nPosso te mandar como funciona? É rapidinho :)`;
+    return `${saudacao} Aqui é o Pedro, do RH da Tenda Vendas.\nTô conversando com alguns corretores aqui da região sobre um modelo em que a comissão cai em torno de 10 dias depois do ato, sem esperar a assinatura na Caixa.\nPosso te mandar como funciona? É rapidinho :)`;
   },
   // Leads de busca ativa no banco de currículos do Infojobs/Catho (via Pandapé) — a pessoa não
   // se candidatou a nada na Tenda, então "vi seu cadastro" gera a dúvida "cadastro onde?". Aqui
@@ -51,29 +51,21 @@ const MENSAGEM_ABORDAGEM_POR_ORIGEM = {
 // importa a origem. A função recebe o primeiro nome do lead e a URL base do painel (pra montar
 // o link de candidatura dessa vaga específica) e devolve a mensagem já pronta.
 const MENSAGEM_ABORDAGEM_POR_VAGA = {
-  '0cbd676a-f3a4-41c7-a617-d88903a0a1ba': (primeiroNome, baseUrl) => {
-    const saudacao = primeiroNome ? `Olá, ${primeiroNome}! Tudo bem?` : 'Olá! Tudo bem?';
-    return `${saudacao}
-
-Aqui é do RH da Construtora Tenda. Recebemos sua candidatura pelo InfoJobs para a vaga de Gestor(a) de Produto Imobiliário em Gravataí/RS e gostamos do seu perfil!
-
-Nessa função, você vai acompanhar a operação comercial de um empreendimento e dar suporte aos corretores nos atendimentos, negociações, simulações e fechamentos.
-
-- Comissões pagas em até 10 dias.
-
-Para seguir no processo, preencha o formulário e escolha o melhor horário para sua entrevista com o RH:
-${baseUrl}/p/candidatura/0cbd676a-f3a4-41c7-a617-d88903a0a1ba
-
-Leva só alguns minutos. Qualquer dúvida, é só me chamar por aqui!`;
-  },
+  // Gestor(a) de Produto Imobiliário, Gravataí/RS: mesma abordagem de Canoas e região (pedido do
+  // Pedro em 02/12/2026), com o card de vagas de Canoas.
+  '0cbd676a-f3a4-41c7-a617-d88903a0a1ba': (primeiroNome) => mensagemAbordagemCidadesEspeciais(primeiroNome),
 };
 
-// Origens com um card de divulgação (imagem) próprio, pra anexar junto da mensagem de
-// abordagem. O link do WhatsApp só consegue preencher texto — não anexa imagem sozinho — então
-// o botão de chamar no WhatsApp, pra essas origens, primeiro tenta copiar a imagem pra área de
-// transferência, pra bastar colar (Ctrl+V) na conversa depois que ela abrir.
-const CARD_DIVULGACAO_POR_ORIGEM = {
-  leads_gerente_rafael: '/cards/corretores-comissao-10dias.png',
+// Card de divulgação (imagem) de cada abordagem, pra anexar junto da mensagem. O link do
+// WhatsApp só consegue preencher texto — não anexa imagem sozinho — então o botão de chamar no
+// WhatsApp primeiro tenta copiar a imagem pra área de transferência, pra bastar colar (Ctrl+V)
+// na conversa depois que ela abrir. Cada mensagem tem o seu card (definido pelo Pedro em
+// 02/12/2026); a escolha segue a mesma prioridade da mensagem (ver abordagemDoLead).
+const CARD_ABORDAGEM = {
+  canoas: '/cards/vagas-canoas.png',
+  poa: '/cards/vagas-poa.png',
+  rafael: '/cards/corretor-comissao-2.png',
+  geral: '/cards/corretor-e-corretora.png',
 };
 
 // Copia a imagem do card pra área de transferência (como imagem de verdade, não como link),
@@ -127,21 +119,32 @@ function cidadePoaDaLocalidade(localidade) {
 }
 
 
+// Escolhe a mensagem e o card da abordagem de um lead. Prioridade: vaga específica > cidade
+// (Canoas e região, depois Porto Alegre e região) > origem > padrão.
+function abordagemDoLead(nome, origem, vagaId, baseUrl, localidade) {
+  const primeiroNome = (nome || '').trim().split(/\s+/)[0] || '';
+  const mensagemPorVaga = vagaId && MENSAGEM_ABORDAGEM_POR_VAGA[vagaId];
+  if (mensagemPorVaga) return { mensagem: mensagemPorVaga(primeiroNome, baseUrl), card: CARD_ABORDAGEM.canoas };
+  if (cidadeEspecialDaLocalidade(localidade)) {
+    return { mensagem: mensagemAbordagemCidadesEspeciais(primeiroNome), card: CARD_ABORDAGEM.canoas };
+  }
+  if (cidadePoaDaLocalidade(localidade)) {
+    return { mensagem: mensagemAbordagemPortoAlegre(primeiroNome), card: CARD_ABORDAGEM.poa };
+  }
+  const mensagem = (MENSAGEM_ABORDAGEM_POR_ORIGEM[origem] || mensagemAbordagemPadrao)(primeiroNome);
+  return { mensagem, card: origem === 'leads_gerente_rafael' ? CARD_ABORDAGEM.rafael : CARD_ABORDAGEM.geral };
+}
+
+function cardDoLead(lead, baseUrl) {
+  return abordagemDoLead(lead.nome, lead.origem, lead.vaga_id, baseUrl, lead.localidade).card;
+}
+
 function linkWhatsapp(telefone, nome, origem, vagaId, baseUrl, localidade) {
   if (!telefone) return null;
   const digitos = telefone.replace(/\D/g, '');
   if (!digitos) return null;
   const comCodigoPais = digitos.startsWith('55') ? digitos : `55${digitos}`;
-  const primeiroNome = (nome || '').trim().split(/\s+/)[0] || '';
-  const mensagemPorVaga = vagaId && MENSAGEM_ABORDAGEM_POR_VAGA[vagaId];
-  const mensagem = mensagemPorVaga
-    ? mensagemPorVaga(primeiroNome, baseUrl)
-    : cidadeEspecialDaLocalidade(localidade)
-    ? mensagemAbordagemCidadesEspeciais(primeiroNome)
-    : cidadePoaDaLocalidade(localidade)
-    ? mensagemAbordagemPortoAlegre(primeiroNome)
-
-    :(MENSAGEM_ABORDAGEM_POR_ORIGEM[origem] || mensagemAbordagemPadrao)(primeiroNome);
+  const { mensagem } = abordagemDoLead(nome, origem, vagaId, baseUrl, localidade);
   return `https://wa.me/${comCodigoPais}?text=${encodeURIComponent(mensagem)}`;
 }
 
@@ -1370,7 +1373,7 @@ export default function Leads({ leads, vagas, eventos, candidatos, baseUrl, erro
   // que o navegador exige pra permitir isso, por isso dispara antes do link abrir a nova aba.
   function handleCliqueWhatsapp(lead) {
     marcarEmTratamentoAoChamar(lead);
-    const urlCard = CARD_DIVULGACAO_POR_ORIGEM[lead.origem];
+    const urlCard = cardDoLead(lead, baseUrl);
     if (!urlCard) return;
     copiarCardParaClipboard(urlCard).then((ok) => {
       setCardCopiadoStatus((prev) => ({ ...prev, [lead.id]: ok ? 'ok' : 'falhou' }));
@@ -2044,7 +2047,7 @@ export default function Leads({ leads, vagas, eventos, candidatos, baseUrl, erro
                                   target="_blank"
                                   rel="noreferrer"
                                   title={
-                                    CARD_DIVULGACAO_POR_ORIGEM[l.origem]
+                                    cardDoLead(l, baseUrl)
                                       ? `Chamar ${tel} no WhatsApp — o card de divulgação já é copiado automaticamente, é só colar (Ctrl+V) na conversa`
                                       : `Chamar ${tel} no WhatsApp`
                                   }
@@ -2068,14 +2071,14 @@ export default function Leads({ leads, vagas, eventos, candidatos, baseUrl, erro
                                 nº inválido?
                               </button>
                             ) : null}
-                            {CARD_DIVULGACAO_POR_ORIGEM[l.origem] ? (
+                            {cardDoLead(l, baseUrl) ? (
                               cardCopiadoStatus[l.id] === 'ok' ? (
                                 <span style={{ fontSize: 11, color: 'var(--success, #1a7f37)', whiteSpace: 'nowrap' }}>
                                   card copiado — cole com Ctrl+V
                                 </span>
                               ) : (
                                 <a
-                                  href={CARD_DIVULGACAO_POR_ORIGEM[l.origem]}
+                                  href={cardDoLead(l, baseUrl)}
                                   download
                                   target="_blank"
                                   rel="noreferrer"
