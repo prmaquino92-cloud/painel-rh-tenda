@@ -21,6 +21,7 @@ import LinkReagendar from '../../components/LinkReagendar';
 import { podeReagendarPeloLink } from '../../lib/reagendamentoRegras';
 import { garantirTokenReagendamento } from '../../lib/reagendamento';
 import TabelaMensal from '../../components/TabelaMensal';
+import { linkWhatsappConfirmacao, telefoneWhatsapp, primeiroNome } from '../../lib/mensagemConfirmacao';
 import { montarLinhasMes } from '../../lib/relatorios';
 
 // Envia um dos formulários de ação da Agenda (Cancelar, Descartar, Marcar como realizada,
@@ -53,21 +54,29 @@ async function enviarAcaoAgenda(ev, router, { confirmMsg, onDone } = {}) {
   router.replace(`/app/agenda${qs ? `?${qs}` : ''}`, undefined, { scroll: false });
 }
 
-// Já vem com a mensagem de confirmação pronta (nome do candidato incluso), pra abrir o
-// WhatsApp direto na conversa com o texto só esperando o "Enviar".
-function linkWhatsapp(telefone, nome, linkReagendar) {
-  if (!telefone) return null;
-  const digitos = telefone.replace(/\D/g, '');
-  if (!digitos) return null;
-  const comCodigoPais = digitos.startsWith('55') ? digitos : `55${digitos}`;
-  const primeiroNome = (nome || '').trim().split(/\s+/)[0] || '';
-  const saudacao = primeiroNome ? `Olá ${primeiroNome}` : 'Olá';
-  const mensagem =
-    `${saudacao}, tudo bem? Aqui é da Tenda Vendas, passando pra confirmar sua entrevista. Qualquer dúvida me chama por aqui!` +
-    (linkReagendar
-      ? `\n\nSe precisar trocar o horário, é só remarcar por este link, sem preencher o cadastro de novo:\n${linkReagendar}`
-      : '');
-  return `https://wa.me/${comCodigoPais}?text=${encodeURIComponent(mensagem)}`;
+// Entrevista agendada: abre o WhatsApp já com a mensagem pedindo a confirmação de presença
+// (link do Meet na videoconferência; endereço da unidade e primeiro nome do gerente no presencial),
+// mais o link pessoal de remarcação quando houver. Montagem do texto em lib/mensagemConfirmacao.
+// Para entrevistas já realizadas, só um "olá" pra puxar conversa.
+function linkWhatsapp(e, gerente, unidade) {
+  const telefone = e.candidatos?.telefone;
+  if (e.status && e.status !== 'agendada') {
+    const numero = telefoneWhatsapp(telefone);
+    if (!numero) return null;
+    const nome = primeiroNome(e.candidatos?.nome);
+    const msg = `Olá${nome ? `, ${nome}` : ''}, tudo bem? Aqui é da Tenda Vendas!`;
+    return `https://wa.me/${numero}?text=${encodeURIComponent(msg)}`;
+  }
+  return linkWhatsappConfirmacao(telefone, {
+    nomeCandidato: e.candidatos?.nome,
+    data: e.data,
+    hora: e.hora,
+    presencial: e.tipo === 'presencial',
+    meetLink: e.meet_link,
+    unidade,
+    nomeGerente: gerente?.nome,
+    linkReagendar: e.link_reagendar,
+  });
 }
 
 // Mensagem para quem não compareceu: convida a escolher um novo horário pelo link, aproveitando o
@@ -200,11 +209,11 @@ function TabelaEntrevistas({ entrevistas, reagendandoId, setReagendandoId, pesso
                             ? linkWhatsappReengajamento(e.candidatos.telefone, e.candidatos.nome, e.link_reagendar)
                             : e.link_reagendar && e.status === 'cancelada'
                               ? linkWhatsappCancelada(e.candidatos.telefone, e.candidatos.nome, e.link_reagendar)
-                              : linkWhatsapp(e.candidatos.telefone, e.candidatos.nome, e.link_reagendar)
+                              : linkWhatsapp(e, gerente, unidade)
                         }
                         target="_blank"
                         rel="noreferrer"
-                        title="Chamar no WhatsApp"
+                        title={e.status === 'agendada' ? 'Pedir confirmação no WhatsApp' : 'Chamar no WhatsApp'}
                         style={{ display: 'inline-flex' }}
                       >
                         {Icon.whatsapp({ className: 'ic' })}
