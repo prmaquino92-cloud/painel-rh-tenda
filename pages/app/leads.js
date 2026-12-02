@@ -1412,18 +1412,22 @@ export default function Leads({ leads, vagas, eventos, candidatos, baseUrl, erro
   // a lista de opções do filtro é montada a partir do que realmente existe nos leads.
   // Estado, cidade e bairro saem daí: a localidade no formato "Cidade - UF" é separada em duas
   // partes; o bairro vem da coluna própria. Cidade só lista as cidades do estado escolhido.
-  const estadosDisponiveis = Array.from(new Set(leads.map((l) => separarLocalidade(l.localidade).estado).filter(Boolean))).sort(
+  // As opções consideram só leads Sem tratar, Em tratamento e Convertido (pedido do Pedro):
+  // Sem contato e Declinado não entram na lista de estados, cidades e bairros.
+  const STATUS_FILTRO_LOCAL = ['novo', 'em_tratamento', 'convertido'];
+  const leadsFiltroLocal = leads.filter((l) => STATUS_FILTRO_LOCAL.includes(l.status));
+  const estadosDisponiveis = Array.from(new Set(leadsFiltroLocal.map((l) => separarLocalidade(l.localidade).estado).filter(Boolean))).sort(
     (a, b) => a.localeCompare(b, 'pt-BR')
   );
   const cidadesDisponiveis = Array.from(
     new Set(
-      leads
+      leadsFiltroLocal
         .map((l) => separarLocalidade(l.localidade))
         .filter((x) => x.cidade && (filtroEstado === 'todas' || x.estado === filtroEstado))
         .map((x) => x.cidade)
     )
   ).sort((a, b) => a.localeCompare(b, 'pt-BR'));
-  const bairrosDisponiveis = Array.from(new Set(leads.map((l) => l.bairro).filter(Boolean))).sort((a, b) =>
+  const bairrosDisponiveis = Array.from(new Set(leadsFiltroLocal.map((l) => l.bairro).filter(Boolean))).sort((a, b) =>
     a.localeCompare(b, 'pt-BR')
   );
   // Igual à localidade: a lista de opções do filtro de vaga só mostra vagas que realmente têm
