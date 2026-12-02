@@ -55,6 +55,10 @@ export default function CandidaturaGeral() {
       setErro('Informe seu nome completo.');
       return;
     }
+    if ((form.telefone || '').replace(/\D/g, '').length < 10) {
+      setErro('Informe seu telefone com DDD (WhatsApp), para conseguirmos falar com você.');
+      return;
+    }
     setErro('');
     setStep(2);
   }

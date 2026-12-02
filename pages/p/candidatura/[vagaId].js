@@ -73,6 +73,10 @@ export default function Candidatura({ vaga, leadToken, lead }) {
       setErro('Informe seu nome completo.');
       return;
     }
+    if ((vaga.campos || {}).telefone && (form.telefone || '').replace(/\D/g, '').length < 10) {
+      setErro('Informe seu telefone com DDD (WhatsApp), para conseguirmos falar com você.');
+      return;
+    }
     setErro('');
     setStep(2);
   }
