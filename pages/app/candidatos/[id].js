@@ -5,6 +5,9 @@ import { requireUsuario, getVagaIdsDoGerente } from '../../../lib/sessaoUsuario'
 import { getCandidato, getVaga, getVagas, getPessoas, getUnidades } from '../../../lib/data';
 import { supabaseAdmin } from '../../../lib/supabase';
 import { STATUS_CANDIDATO, FEEDBACK_DECISAO, ORIGEM_LABEL, initials, fmtData } from '../../../lib/domain';
+import LinkReagendar from '../../../components/LinkReagendar';
+import { podeReagendarPeloLink } from '../../../lib/reagendamentoRegras';
+import { garantirTokenReagendamento, baseUrlDaRequisicao, linkReagendamento } from '../../../lib/reagendamento';
 import { AvaliarForm, DefinirEquipeForm, VagaForm, ReagendarRodada2Form } from '../../../components/CandidatoForms';
 
 const LABEL_TIPO_CANDIDATO = {
@@ -41,7 +44,7 @@ function TimelineCandidato({ eventos }) {
   );
 }
 
-export default function FichaCandidato({ candidato, vaga, vagas, gerentes, gerentesComerciais, unidades, pessoaCorretor, superior, erro, usuario, eventos }) {
+export default function FichaCandidato({ candidato, vaga, vagas, gerentes, gerentesComerciais, unidades, pessoaCorretor, superior, erro, usuario, eventos, linkReagendar }) {
   const [avaliando, setAvaliando] = useState(false);
   const [definindoEquipe, setDefinindoEquipe] = useState(false);
   const [definindoVaga, setDefinindoVaga] = useState(false);
@@ -187,7 +190,16 @@ export default function FichaCandidato({ candidato, vaga, vagas, gerentes, geren
             <p style={{ fontSize: 13, margin: 0 }}>
               {fmtData(candidato.entrevista.data)} · {candidato.entrevista.hora?.slice(0, 5)}
             </p>
-          ) : (
+          ) : null}
+          {candidato.entrevista && linkReagendar ? (
+            <div style={{ marginTop: 10 }}>
+              <LinkReagendar link={linkReagendar} />
+              <div className="row-sub" style={{ marginTop: 4, fontSize: 11.5 }}>
+                Mande este link quando o candidato pedir para trocar o horário — ele remarca na mesma ficha, sem novo cadastro.
+              </div>
+            </div>
+          ) : null}
+          {candidato.entrevista ? null : (
             <p className="row-sub" style={{ margin: 0 }}>
               Ainda não agendada.
             </p>
@@ -443,6 +455,12 @@ export async function getServerSideProps(context) {
     .eq('candidato_id', id)
     .order('criado_em', { ascending: false });
   const vaga = candidato.vaga_id ? await getVaga(candidato.vaga_id) : null;
+  // link de remarcação da 1ª entrevista (gera o token na primeira vez que a ficha é aberta)
+  let linkReagendar = null;
+  if (podeReagendarPeloLink(candidato.entrevista, candidato.status)) {
+    const token = await garantirTokenReagendamento(supabaseAdmin(), candidato.entrevista);
+    linkReagendar = linkReagendamento(baseUrlDaRequisicao(context.req), token);
+  }
   // Mesmo critério de candidatos.js: quem conduz a entrevista pode ser gerente comercial ou
   // coordenador; a equipe de destino do contratado (DefinirEquipeForm) continua só gerentes
   // comerciais.
@@ -463,6 +481,7 @@ export async function getServerSideProps(context) {
       erro: context.query.erro === '1',
       usuario,
       eventos: eventos || [],
+      linkReagendar,
     },
   };
 }

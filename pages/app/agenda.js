@@ -15,9 +15,11 @@ import {
   hhmmToMin,
   agoraSaoPaulo,
   dentroJanelaPrimeiraEntrevista,
-  gerarToken,
 } from '../../lib/domain';
 import { Icon } from '../../components/icons';
+import LinkReagendar from '../../components/LinkReagendar';
+import { podeReagendarPeloLink } from '../../lib/reagendamentoRegras';
+import { garantirTokenReagendamento } from '../../lib/reagendamento';
 import TabelaMensal from '../../components/TabelaMensal';
 import { montarLinhasMes } from '../../lib/relatorios';
 
@@ -53,14 +55,18 @@ async function enviarAcaoAgenda(ev, router, { confirmMsg, onDone } = {}) {
 
 // Já vem com a mensagem de confirmação pronta (nome do candidato incluso), pra abrir o
 // WhatsApp direto na conversa com o texto só esperando o "Enviar".
-function linkWhatsapp(telefone, nome) {
+function linkWhatsapp(telefone, nome, linkReagendar) {
   if (!telefone) return null;
   const digitos = telefone.replace(/\D/g, '');
   if (!digitos) return null;
   const comCodigoPais = digitos.startsWith('55') ? digitos : `55${digitos}`;
   const primeiroNome = (nome || '').trim().split(/\s+/)[0] || '';
   const saudacao = primeiroNome ? `Olá ${primeiroNome}` : 'Olá';
-  const mensagem = `${saudacao}, tudo bem? Aqui é da Tenda Vendas, passando pra confirmar sua entrevista. Qualquer dúvida me chama por aqui!`;
+  const mensagem =
+    `${saudacao}, tudo bem? Aqui é da Tenda Vendas, passando pra confirmar sua entrevista. Qualquer dúvida me chama por aqui!` +
+    (linkReagendar
+      ? `\n\nSe precisar trocar o horário, é só remarcar por este link, sem preencher o cadastro de novo:\n${linkReagendar}`
+      : '');
   return `https://wa.me/${comCodigoPais}?text=${encodeURIComponent(mensagem)}`;
 }
 
@@ -99,11 +105,8 @@ function linkWhatsappCancelada(telefone, nome, link) {
   return `https://wa.me/${comCodigoPais}?text=${encodeURIComponent(mensagem)}`;
 }
 
-// Quem recebe o link de remarcação: quem faltou, ou quem cancelou sem ter sido descartado.
-function podeReagendarPeloLink(e) {
-  if (e.status === 'nao_compareceu') return true;
-  return e.status === 'cancelada' && e.candidatos?.status !== 'declinado' && e.candidatos?.status !== 'contratado';
-}
+// Quem recebe o link de remarcação (podeReagendarPeloLink, em lib/reagendamentoRegras): quem
+// faltou, quem cancelou sem ter sido descartado e quem ainda tem a 1ª entrevista agendada no futuro.
 
 // Uma entrevista só entra na tabela principal ("ainda vão acontecer") se estiver com status
 // diferente de realizada/cancelada/não compareceu — as outras três vão pras caixinhas
@@ -197,7 +200,7 @@ function TabelaEntrevistas({ entrevistas, reagendandoId, setReagendandoId, pesso
                             ? linkWhatsappReengajamento(e.candidatos.telefone, e.candidatos.nome, e.link_reagendar)
                             : e.link_reagendar && e.status === 'cancelada'
                               ? linkWhatsappCancelada(e.candidatos.telefone, e.candidatos.nome, e.link_reagendar)
-                              : linkWhatsapp(e.candidatos.telefone, e.candidatos.nome)
+                              : linkWhatsapp(e.candidatos.telefone, e.candidatos.nome, e.link_reagendar)
                         }
                         target="_blank"
                         rel="noreferrer"
@@ -265,6 +268,11 @@ function TabelaEntrevistas({ entrevistas, reagendandoId, setReagendandoId, pesso
                       )}
                     </span>
                   )}
+                  {!presencial && e.link_reagendar ? (
+                    <div>
+                      <LinkReagendar link={e.link_reagendar} compacto />
+                    </div>
+                  ) : null}
                 </td>
                 <td style={{ maxWidth: 190 }}>
                   {e.status === 'realizada' ? (
@@ -697,15 +705,13 @@ async function calcularHorariosLivres(entrevistas, bloqueios, googleConectado) {
   });
 }
 
-// Garante o link de remarcação de quem não compareceu. Entrevistas marcadas como "não compareceu"
-// antes desse recurso não têm token; geramos um agora, uma única vez, para o WhatsApp funcionar.
+// Garante o link de remarcação de cada entrevista que pode ser remarcada pelo candidato (inclusive
+// as ainda agendadas). Quem não tem token ganha um agora, uma única vez, para o WhatsApp funcionar.
 async function comLinkDeReagendamento(lista, baseUrl) {
   const db = supabaseAdmin();
   for (const e of lista) {
     if (podeReagendarPeloLink(e) && !e.reagendamento_token) {
-      const token = gerarToken('rmc');
-      await db.from('entrevistas').update({ reagendamento_token: token }).eq('id', e.id);
-      e.reagendamento_token = token;
+      await garantirTokenReagendamento(db, e);
     }
   }
   return lista.map((e) =>

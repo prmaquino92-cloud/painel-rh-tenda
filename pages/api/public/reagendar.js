@@ -1,9 +1,17 @@
 import { supabaseAdmin } from '../../../lib/supabase';
 import { isSlotBloqueado } from '../../../lib/domain';
-import { criarEventoComMeet, reagendarEvento, getBusyIntervals } from '../../../lib/google';
+import { getBusyIntervals } from '../../../lib/google';
+import {
+  podeReagendarPeloLink,
+  sincronizarEventoGoogle,
+  registrarEventoCandidato,
+  camposPreenchidos,
+} from '../../../lib/reagendamento';
 
-// Reagenda, pelo link enviado por e-mail, uma entrevista marcada como "não compareceu" —
-// sempre reaproveitando a mesma ficha de candidato (nunca cria um candidato novo).
+// Reagenda, pelo link de remarcação do candidato, a 1ª entrevista — ainda agendada (troca de
+// horário antes da data), "não compareceu" ou cancelada — sempre reaproveitando a mesma ficha de
+// candidato (nunca cria um candidato novo). O token continua válido depois do uso, para o
+// candidato poder remarcar de novo pelo mesmo link se precisar.
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     res.status(405).json({ error: 'method not allowed' });
@@ -24,13 +32,7 @@ export default async function handler(req, res) {
     .eq('reagendamento_token', token)
     .maybeSingle();
 
-  // Aceita quem não compareceu ou quem teve a entrevista cancelada (sem ter sido descartado).
-  const statusCandidato = entrevista?.candidatos?.status;
-  const podeRemarcar =
-    entrevista &&
-    (entrevista.status === 'nao_compareceu' ||
-      (entrevista.status === 'cancelada' && statusCandidato !== 'declinado' && statusCandidato !== 'contratado'));
-  if (errEnt || !podeRemarcar) {
+  if (errEnt || !podeReagendarPeloLink(entrevista)) {
     res.status(410).json({ error: 'Esse link de remarcação não é mais válido.' });
     return;
   }
@@ -64,59 +66,37 @@ export default async function handler(req, res) {
     // se a checagem no Google falhar, segue com a validação local (não bloqueia o candidato)
   }
 
-  // atualiza os dados de contato na MESMA ficha do candidato — nunca cria um candidato novo —
-  // e volta a entrevista para "agendada" com o novo horário
+  // atualiza os dados de contato na MESMA ficha do candidato — nunca cria um candidato novo,
+  // nem apaga um contato que já estava lá — e volta a entrevista para "agendada" com o novo horário
   await db
     .from('candidatos')
-    .update({ nome, email: email || null, telefone: telefone || null })
+    .update(camposPreenchidos({ nome, email, telefone }))
     .eq('id', entrevista.candidato_id);
 
   const { error: errUpd } = await db
     .from('entrevistas')
-    .update({ data: iso, hora, status: 'agendada', reagendamento_token: null })
+    .update({ data: iso, hora, status: 'agendada' })
     .eq('id', entrevista.id);
   if (errUpd) {
     res.status(500).json({ error: errUpd.message });
     return;
   }
 
-  // move o evento existente no Google Agenda (mantém o mesmo link de Meet), ou cria um novo
-  // se essa entrevista ainda não tinha evento — melhor esforço: se o Google falhar, a
-  // remarcação já está salva no painel mesmo assim.
-  let meetLink = entrevista.meet_link || null;
-  try {
-    // Entrevista cancelada: o evento antigo já foi removido do Google, então criamos um novo com Meet.
-    const eventoAindaExiste = Boolean(entrevista.google_event_id) && entrevista.status !== 'cancelada';
-    if (eventoAindaExiste) {
-      await reagendarEvento({ eventId: entrevista.google_event_id, iso, hora, duracaoMin: 30 });
-      await db.from('entrevistas').update({ meet_erro: null }).eq('id', entrevista.id);
-    } else {
-      const evento = await criarEventoComMeet({
-        titulo: `Entrevista Tenda Vendas${entrevista.vagas?.titulo ? ' — ' + entrevista.vagas.titulo : ''} · ${nome}`,
-        descricao: 'Entrevista remarcada pelo próprio candidato após não comparecimento.',
-        iso,
-        hora,
-        duracaoMin: 30,
-        attendeeEmail: email || null,
-        attendeeNome: nome,
-      });
-      if (evento) {
-        meetLink = evento.meetLink;
-        await db
-          .from('entrevistas')
-          .update({ google_event_id: evento.eventId, meet_link: evento.meetLink, meet_erro: null })
-          .eq('id', entrevista.id);
-      } else {
-        await db.from('entrevistas').update({ meet_erro: 'Google Agenda não conectado' }).eq('id', entrevista.id);
-      }
-    }
-  } catch (e) {
-    console.error('Erro ao atualizar evento no Google Agenda na remarcação:', e.message);
-    await db
-      .from('entrevistas')
-      .update({ meet_erro: e.message?.slice(0, 300) || 'Falha ao atualizar evento no Google Agenda' })
-      .eq('id', entrevista.id);
-  }
+  await registrarEventoCandidato(db, {
+    candidatoId: entrevista.candidato_id,
+    tipo: 'entrevista',
+    observacao: `Remarcada pelo próprio candidato (link de remarcação): de ${entrevista.data} ${String(entrevista.hora || '').slice(0, 5)} para ${iso} ${hora}.`,
+  });
+
+  const meetLink = await sincronizarEventoGoogle(db, {
+    entrevista,
+    iso,
+    hora,
+    nome,
+    email,
+    vagaTitulo: entrevista.vagas?.titulo,
+    descricao: 'Entrevista remarcada pelo próprio candidato pelo link de remarcação.',
+  });
 
   res.status(200).json({ ok: true, meetLink });
 }
