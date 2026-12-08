@@ -1,5 +1,6 @@
 import { supabaseAdmin } from '../../../../lib/supabase';
 import { carregarUsuario, usuarioPodeAgirNaVaga } from '../../../../lib/sessaoUsuario';
+import { vagaEscolhidaValida } from '../../../../lib/vagaEscolhida';
 
 export default async function handler(req, res) {
   const usuario = await carregarUsuario(req);
@@ -31,6 +32,15 @@ export default async function handler(req, res) {
     return;
   }
   if (!(await usuarioPodeAgirNaVaga(usuario, candidato.vaga_id))) {
+    res.writeHead(302, { Location: '/app/candidatos?erro=1' });
+    res.end();
+    return;
+  }
+
+  // Vaga para a qual o candidato está sendo encaminhado/contratado — passa a ser a vaga dele, pra
+  // os Relatórios contarem na equipe certa.
+  const vagaId = await vagaEscolhidaValida(sb, usuario, candidato, req.body?.vaga_id);
+  if (!vagaId) {
     res.writeHead(302, { Location: '/app/candidatos?erro=1' });
     res.end();
     return;
@@ -70,7 +80,7 @@ export default async function handler(req, res) {
 
   // só carimba atualizado_em na primeira contratação — reabrir esse formulário depois só pra
   // trocar a equipe do corretor não deve mexer na data de contratação pro relatório de produção
-  const payload = { pessoa_id: pessoaId, status: 'contratado' };
+  const payload = { pessoa_id: pessoaId, status: 'contratado', vaga_id: vagaId };
   if (candidato.status !== 'contratado') {
     payload.atualizado_em = new Date().toISOString();
   }
