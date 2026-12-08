@@ -16,6 +16,8 @@ import {
   montarTabelaSemanal,
 } from '../../lib/relatorios';
 import TabelaSemanal from '../../components/TabelaSemanal';
+import ContratadosPorEquipe from '../../components/ContratadosPorEquipe';
+import { contratadosPorEquipe } from '../../lib/contratadosPorEquipe';
 
 function Tile({ label, value, sub }) {
   return (
@@ -279,6 +281,7 @@ export default function Relatorios({
   pessoasPorId,
   turnover,
   contratadosDesligados,
+  contratadosEquipes,
   geradoEm,
   tabelaSemanas,
   usuario,
@@ -430,6 +433,17 @@ export default function Relatorios({
             </div>
           </div>
           <ContratadosDesligados resultado={contratadosDesligados} />
+
+          <div className="section-head">
+            <div>
+              <h2>Contratados por equipe</h2>
+              <p>
+                Todos os contratados desde o início (não muda com o mês), agrupados pelo superior direto de cada pessoa na Hierarquia. A
+                situação ativo/desligado é a da Hierarquia hoje.
+              </p>
+            </div>
+          </div>
+          <ContratadosPorEquipe resultado={contratadosEquipes} />
         </>
       ) : null}
     </Layout>
@@ -541,6 +555,9 @@ export async function getServerSideProps(context) {
   const contratadosDesligados =
     usuario.tipo === 'admin' ? contratadosEDesligadosDoMes({ pessoas, candidatos, inicio: mesInicio, fim: mesFim }) : null;
 
+  // Contratados por equipe (todos, sem recorte de mês) — também só admin, pelo mesmo motivo.
+  const contratadosEquipes = usuario.tipo === 'admin' ? contratadosPorEquipe({ pessoas, candidatos }) : null;
+
   const geradoEm = `${String(hoje.getUTCDate()).padStart(2, '0')}/${String(hoje.getUTCMonth() + 1).padStart(2, '0')}/${hoje.getUTCFullYear()} às ${String(hoje.getUTCHours()).padStart(2, '0')}:${String(hoje.getUTCMinutes()).padStart(2, '0')}`;
 
   return {
@@ -562,6 +579,7 @@ export async function getServerSideProps(context) {
       pessoasPorId,
       turnover,
       contratadosDesligados,
+      contratadosEquipes,
       geradoEm,
       tabelaSemanas,
       usuario,
