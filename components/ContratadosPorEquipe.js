@@ -27,8 +27,17 @@ export default function ContratadosPorEquipe({ resultado }) {
           <div className="card" key={e.gestorId || 'sem-equipe'} style={{ marginBottom: 16 }}>
             <div className="card-pad" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: 8, paddingBottom: 0 }}>
               <strong>
-                {e.gestorNome ? `Equipe ${e.gestorNome}` : 'Sem equipe definida'}
-                {e.gestorDesligado ? <span style={{ fontWeight: 400, color: 'var(--ink-soft)' }}> (gestor desligado)</span> : null}
+                {/* Equipe de gestor desligado aparece como desativada, sem o nome do gestor. */}
+                {e.gestorDesligado ? (
+                  <>
+                    EQUIPE DESATIVADA
+                    <span style={{ fontWeight: 400, color: 'var(--ink-soft)' }}> · GESTOR INATIVO</span>
+                  </>
+                ) : e.gestorNome ? (
+                  `Equipe ${e.gestorNome}`
+                ) : (
+                  'Sem equipe definida'
+                )}
               </strong>
               <span className="num" style={{ fontSize: 12.6, color: 'var(--ink-soft)' }}>
                 {e.ativos} ativo{e.ativos === 1 ? '' : 's'} · {e.desligados} desligado{e.desligados === 1 ? '' : 's'}
