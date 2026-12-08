@@ -1,5 +1,6 @@
 import { supabaseAdmin } from '../../../../lib/supabase';
 import { carregarUsuario, usuarioPodeAgirNaVaga } from '../../../../lib/sessaoUsuario';
+import { vagaEscolhidaValida } from '../../../../lib/vagaEscolhida';
 import { gerarToken } from '../../../../lib/domain';
 import { criarEventoPresencial } from '../../../../lib/google';
 
@@ -78,10 +79,18 @@ export default async function handler(req, res) {
       res.end();
       return;
     }
+    // Vaga para a qual o candidato está sendo encaminhado/contratado — passa a ser a vaga dele, pra
+    // os Relatórios contarem na equipe certa.
+    const vagaId = await vagaEscolhidaValida(sb, usuario, candidato, req.body?.vaga_id);
+    if (!vagaId) {
+      res.writeHead(302, { Location: '/app/candidatos?erro=1' });
+      res.end();
+      return;
+    }
     const agora = new Date().toISOString();
     const { error: errUpdAprovado } = await sb
       .from('candidatos')
-      .update({ parecer: parecer || null, status: 'aprovado', atualizado_em: agora })
+      .update({ parecer: parecer || null, status: 'aprovado', atualizado_em: agora, vaga_id: vagaId })
       .eq('id', id);
     if (errUpdAprovado) {
       res.status(500).send(errUpdAprovado.message);
@@ -89,7 +98,7 @@ export default async function handler(req, res) {
     }
     const { error: errEntAprovado } = await sb.from('entrevistas').insert({
       candidato_id: id,
-      vaga_id: candidato.vaga_id,
+      vaga_id: vagaId,
       data,
       hora,
       status: 'realizada',
@@ -116,6 +125,14 @@ export default async function handler(req, res) {
     res.end();
     return;
   }
+  // Vaga para a qual o candidato está sendo encaminhado/contratado — passa a ser a vaga dele, pra
+  // os Relatórios contarem na equipe certa.
+  const vagaId = await vagaEscolhidaValida(sb, usuario, candidato, req.body?.vaga_id);
+  if (!vagaId) {
+    res.writeHead(302, { Location: '/app/candidatos?erro=1' });
+    res.end();
+    return;
+  }
 
   // 2ª entrevista é com o gerente e o candidato, não com você — qualquer dia/horário vale, sem
   // conferir sua Google Agenda (nem entre si): sua agenda não interfere nesse agendamento, e
@@ -128,7 +145,7 @@ export default async function handler(req, res) {
 
   const { error: errUpd } = await sb
     .from('candidatos')
-    .update({ parecer: parecer || null, status: 'segunda_entrevista_agendada', atualizado_em: new Date().toISOString() })
+    .update({ parecer: parecer || null, status: 'segunda_entrevista_agendada', atualizado_em: new Date().toISOString(), vaga_id: vagaId })
     .eq('id', id);
   if (errUpd) {
     res.status(500).send(errUpd.message);
@@ -147,7 +164,7 @@ export default async function handler(req, res) {
     .from('entrevistas')
     .insert({
       candidato_id: id,
-      vaga_id: candidato.vaga_id,
+      vaga_id: vagaId,
       data,
       hora,
       status: 'agendada',

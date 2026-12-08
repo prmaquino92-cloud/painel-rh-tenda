@@ -505,6 +505,7 @@ export default function Candidatos({ candidatos, vagas, pessoas, unidades, baseU
                         key={c.id}
                         candidato={c}
                         gerentes={gerentes}
+                        vagas={vagas}
                         unidades={unidades}
                         unidadeSugeridaId={vagaDaCandidatura?.unidade_id}
                         onCancel={() => setAvaliarId(null)}
@@ -517,6 +518,8 @@ export default function Candidatos({ candidatos, vagas, pessoas, unidades, baseU
                         key={c.id}
                         candidato={c}
                         gerentes={gerentesComerciais}
+                        vagas={vagas}
+                        gerenteSugeridoId={pessoaCorretor?.superior_id || c.entrevistaRodada2?.gerente_id || vagaDaCandidatura?.gerente_id}
                         unidades={unidades}
                         unidadeSugeridaId={pessoaCorretor?.unidade_id || vagaDaCandidatura?.unidade_id}
                         onCancel={() => setEquipeId(null)}
@@ -532,6 +535,7 @@ export default function Candidatos({ candidatos, vagas, pessoas, unidades, baseU
                         key={c.id}
                         candidato={c}
                         gerentes={gerentes}
+                        vagas={vagas}
                         unidades={unidades}
                         unidadeSugeridaId={vagaDaCandidatura?.unidade_id}
                         onCancel={() => setReagendarRodada2Id(null)}

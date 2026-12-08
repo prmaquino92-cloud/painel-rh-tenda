@@ -18,6 +18,7 @@ import {
 import TabelaSemanal from '../../components/TabelaSemanal';
 import ContratadosPorEquipe from '../../components/ContratadosPorEquipe';
 import { contratadosPorEquipe } from '../../lib/contratadosPorEquipe';
+import { criarExtratorDeEquipe } from '../../lib/equipeDoCandidato';
 
 function Tile({ label, value, sub }) {
   return (
@@ -398,7 +399,7 @@ export default function Relatorios({
         <div>
           <h2>Desempenho por equipe</h2>
           <p>
-            {mesLabel} — agrupado pelo gerente comercial responsável pela vaga. {LEGENDA_PERIODO}
+            {mesLabel} — agrupado pelo gestor para quem o candidato foi contratado ou encaminhado na 2ª entrevista; se ainda não foi, pelo gerente da vaga. {LEGENDA_PERIODO}
           </p>
         </div>
       </div>
@@ -406,7 +407,7 @@ export default function Relatorios({
         colunaChave="Equipe (gerente responsável)"
         linhas={funilPorEquipe}
         total={funilTotalEquipe}
-        resolverLabel={(chave) => (chave === null ? 'Sem equipe definida' : pessoasPorId[chave]?.nome || 'Gerente removido')}
+        resolverLabel={(chave) => (chave === null ? 'Ainda sem gestor/vaga' : pessoasPorId[chave]?.nome || 'Gerente removido')}
         labelVazio="Nenhum movimento em nenhuma equipe nesse mês."
       />
 
@@ -523,24 +524,23 @@ export async function getServerSideProps(context) {
   });
   const vagasPorId = Object.fromEntries(vagas.map((v) => [v.id, v]));
 
-  // Por equipe — "equipe" aqui é o gerente comercial responsável pela vaga (cadastro em
-  // Vagas > Gerente comercial responsável), não a equipe formada depois da contratação (essa só
-  // existe pra quem já foi contratado). Leads/candidatos de uma vaga sem gerente definido, ou
-  // sem vaga nenhuma, caem no mesmo "Sem equipe definida". Pra um gerente, essa tabela só
+  // Por equipe — o candidato conta na equipe para a qual foi contratado ou encaminhado na 2ª
+  // entrevista; antes disso, e para leads, vale o gerente comercial responsável pela vaga.
+  // Quem não tem nada disso (ex.: candidatura geral ainda sem vaga) cai em "Sem equipe definida". Pra um gerente, essa tabela só
   // mostra a própria linha — ele já só tem dados das vagas dele mesmo, mas sem restringir as
   // chaves a tabela ficaria listando todos os colegas (com zero em tudo) sem necessidade.
   const gerentesOrdenados =
     usuario.tipo === 'gerente'
       ? pessoas.filter((p) => p.id === usuario.pessoaId)
       : pessoas.filter((p) => p.papel === 'gerente_comercial').sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
-  const vagaParaGerenteId = Object.fromEntries(vagas.map((v) => [v.id, v.gerente_id || null]));
   const funilEquipe = calcularFunilAgrupado({
     leads,
     candidatos,
     inicio: mesInicio,
     fim: mesFim,
     chaves: [...gerentesOrdenados.map((p) => p.id), null],
-    extrairChave: (item) => (item.vaga_id ? vagaParaGerenteId[item.vaga_id] ?? null : null),
+    // Candidato conta na equipe para a qual foi contratado ou encaminhado (ver equipeDoCandidato.js).
+    extrairChave: criarExtratorDeEquipe({ vagas, pessoas, gestoresValidos: new Set(gerentesOrdenados.map((p) => p.id)) }),
   });
   const pessoasPorId = Object.fromEntries(gerentesOrdenados.map((p) => [p.id, p]));
 

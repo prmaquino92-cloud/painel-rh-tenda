@@ -1,9 +1,66 @@
 import { useState } from 'react';
 import { PAPEL_LABEL } from '../lib/domain';
 
+// Gestor + vaga para quem o candidato está sendo encaminhado (2ª entrevista) ou contratado. A
+// vaga escolhida passa a ser a vaga do candidato, e é por ela (e pelo gestor) que os Relatórios
+// contam cada candidato na equipe certa. A lista de vagas mostra só as do gestor escolhido; se o
+// gestor não tiver nenhuma vaga cadastrada, mostra todas as vagas ativas.
+function GestorVagaFields({ gerentes, vagas, gerenteInicial, vagaInicial, labelGestor, mostrarPapel }) {
+  const [gerenteId, setGerenteId] = useState(gerenteInicial || '');
+  const vagaInicialValida = vagas.find((v) => v.id === vagaInicial);
+  const ativasDoGestorInicial = gerenteInicial ? vagas.filter((v) => v.gerente_id === gerenteInicial && v.status !== 'encerrada') : [];
+  const [vagaId, setVagaId] = useState(
+    vagaInicialValida && (!gerenteInicial || vagaInicialValida.gerente_id === gerenteInicial)
+      ? vagaInicial
+      : ativasDoGestorInicial.length === 1
+        ? ativasDoGestorInicial[0].id
+        : ''
+  );
+  const vagasDoGestor = vagas.filter((v) => v.gerente_id === gerenteId && (v.status !== 'encerrada' || v.id === vagaId));
+  const semVagaPropria = !!gerenteId && vagasDoGestor.length === 0;
+  const opcoes = semVagaPropria ? vagas.filter((v) => v.status !== 'encerrada' || v.id === vagaId) : vagasDoGestor;
+  const trocarGestor = (novo) => {
+    setGerenteId(novo);
+    const doNovo = vagas.filter((v) => v.gerente_id === novo && v.status !== 'encerrada');
+    // Se o gestor tem uma vaga só, já deixa escolhida; senão limpa pra obrigar a escolher.
+    setVagaId(doNovo.length === 1 ? doNovo[0].id : doNovo.some((v) => v.id === vagaId) ? vagaId : '');
+  };
+  return (
+    <div className="field-row">
+      <div className="field">
+        <label>{labelGestor}</label>
+        <select name="gerente_id" value={gerenteId} onChange={(e) => trocarGestor(e.target.value)} required>
+          <option value="" disabled>
+            Selecione
+          </option>
+          {gerentes.map((g) => (
+            <option key={g.id} value={g.id}>
+              {mostrarPapel ? `${g.nome} — ${PAPEL_LABEL[g.papel]}` : g.nome}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="field">
+        <label>Vaga</label>
+        <select name="vaga_id" value={vagaId} onChange={(e) => setVagaId(e.target.value)} required disabled={!gerenteId}>
+          <option value="" disabled>
+            {gerenteId ? 'Selecione' : 'Escolha o gestor primeiro'}
+          </option>
+          {opcoes.map((v) => (
+            <option key={v.id} value={v.id}>
+              {v.titulo}
+            </option>
+          ))}
+        </select>
+        {semVagaPropria ? <div className="hint">Esse gestor não tem vaga própria cadastrada, então aparecem todas as vagas ativas.</div> : null}
+      </div>
+    </div>
+  );
+}
+
 // Formulário de avaliação pós-1ª entrevista. Sem <tr>/<td> — quem chama decide o wrapper
 // (uma linha de tabela na lista de Candidatos, ou um card simples na ficha do candidato).
-export function AvaliarForm({ candidato, gerentes, unidades, unidadeSugeridaId, onCancel }) {
+export function AvaliarForm({ candidato, gerentes, vagas = [], unidades, unidadeSugeridaId, onCancel }) {
   const [decisao, setDecisao] = useState('segunda_entrevista');
   const precisaGerenteEUnidade = decisao === 'segunda_entrevista' || decisao === 'aprovado_direto';
   // .field input{width:100%;padding:9px 11px;...} no CSS global vale pra qualquer <input> dentro
@@ -67,20 +124,14 @@ export function AvaliarForm({ candidato, gerentes, unidades, unidadeSugeridaId, 
       </div>
       {precisaGerenteEUnidade ? (
         <>
+          <GestorVagaFields
+            gerentes={gerentes}
+            vagas={vagas}
+            vagaInicial={candidato.vaga_id}
+            labelGestor="Gerente responsável"
+            mostrarPapel
+          />
           <div className="field-row">
-            <div className="field">
-              <label>Gerente responsável</label>
-              <select name="gerente_id" defaultValue="" required>
-                <option value="" disabled>
-                  Selecione
-                </option>
-                {gerentes.map((g) => (
-                  <option key={g.id} value={g.id}>
-                    {g.nome} — {PAPEL_LABEL[g.papel]}
-                  </option>
-                ))}
-              </select>
-            </div>
             <div className="field">
               <label>Unidade</label>
               <select name="unidade_id" defaultValue={unidadeSugeridaId || ''} required>
@@ -164,27 +215,22 @@ export function VagaForm({ candidato, vagas, onCancel }) {
 // (reabre o candidato, status volta pra "2ª entrevista agendada"); os campos já vêm preenchidos
 // com o gerente/unidade da 2ª entrevista anterior, caso tenha tido uma, pra só precisar trocar a
 // data/horário no caso mais comum (mesmo gerente, nova data).
-export function ReagendarRodada2Form({ candidato, gerentes, unidades, unidadeSugeridaId, onCancel }) {
+export function ReagendarRodada2Form({ candidato, gerentes, vagas = [], unidades, unidadeSugeridaId, onCancel }) {
   return (
     <form method="POST" action={`/api/candidatos/${candidato.id}/reagendar-rodada2`} style={{ padding: '14px 16px' }}>
       <div className="hint" style={{ marginBottom: 10 }}>
         Marca uma nova 2ª entrevista presencial e reabre o candidato. Só existe uma 2ª entrevista por candidato no painel — a
         anterior (data/parecer do gerente) é substituída por essa nova.
       </div>
+      <GestorVagaFields
+        gerentes={gerentes}
+        vagas={vagas}
+        gerenteInicial={candidato.entrevistaRodada2?.gerente_id}
+        vagaInicial={candidato.vaga_id}
+        labelGestor="Gerente responsável"
+        mostrarPapel
+      />
       <div className="field-row">
-        <div className="field">
-          <label>Gerente responsável</label>
-          <select name="gerente_id" defaultValue={candidato.entrevistaRodada2?.gerente_id || ''} required>
-            <option value="" disabled>
-              Selecione
-            </option>
-            {gerentes.map((g) => (
-              <option key={g.id} value={g.id}>
-                {g.nome} — {PAPEL_LABEL[g.papel]}
-              </option>
-            ))}
-          </select>
-        </div>
         <div className="field">
           <label>Unidade</label>
           <select name="unidade_id" defaultValue={candidato.entrevistaRodada2?.unidade_id || unidadeSugeridaId || ''} required>
@@ -224,23 +270,17 @@ export function ReagendarRodada2Form({ candidato, gerentes, unidades, unidadeSug
 }
 
 // Formulário de confirmação de contratação / equipe. Mesma ideia: sem wrapper de tabela fixo.
-export function DefinirEquipeForm({ candidato, gerentes, unidades, unidadeSugeridaId, onCancel }) {
+export function DefinirEquipeForm({ candidato, gerentes, vagas = [], unidades, unidadeSugeridaId, gerenteSugeridoId, onCancel }) {
   return (
     <form method="POST" action={`/api/candidatos/${candidato.id}/definir-equipe`} style={{ padding: '14px 16px' }}>
+      <GestorVagaFields
+        gerentes={gerentes}
+        vagas={vagas}
+        gerenteInicial={gerenteSugeridoId && gerentes.some((g) => g.id === gerenteSugeridoId) ? gerenteSugeridoId : ''}
+        vagaInicial={candidato.vaga_id}
+        labelGestor="Contratado para a equipe de"
+      />
       <div className="field-row">
-        <div className="field">
-          <label>Equipe (gerente comercial)</label>
-          <select name="gerente_id" defaultValue="" required>
-            <option value="" disabled>
-              Selecione
-            </option>
-            {gerentes.map((g) => (
-              <option key={g.id} value={g.id}>
-                {g.nome}
-              </option>
-            ))}
-          </select>
-        </div>
         <div className="field">
           <label>Unidade</label>
           <select name="unidade_id" defaultValue={unidadeSugeridaId || ''}>

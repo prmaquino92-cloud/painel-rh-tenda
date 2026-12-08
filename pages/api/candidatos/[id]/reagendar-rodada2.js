@@ -1,5 +1,6 @@
 import { supabaseAdmin } from '../../../../lib/supabase';
 import { carregarUsuario, usuarioPodeAgirNaVaga } from '../../../../lib/sessaoUsuario';
+import { vagaEscolhidaValida } from '../../../../lib/vagaEscolhida';
 import { gerarToken } from '../../../../lib/domain';
 import { criarEventoPresencial } from '../../../../lib/google';
 
@@ -48,6 +49,15 @@ export default async function handler(req, res) {
     return;
   }
 
+  // Vaga para a qual o candidato está sendo encaminhado/contratado — passa a ser a vaga dele, pra
+  // os Relatórios contarem na equipe certa.
+  const vagaId = await vagaEscolhidaValida(sb, usuario, candidato, req.body?.vaga_id);
+  if (!vagaId) {
+    res.writeHead(302, { Location: '/app/candidatos?erro=1' });
+    res.end();
+    return;
+  }
+
   const [{ data: gerente }, { data: unidade }] = await Promise.all([
     sb.from('pessoas').select('id,nome,email').eq('id', gerente_id).maybeSingle(),
     sb.from('unidades').select('id,nome,cidade,estado,endereco').eq('id', unidade_id).maybeSingle(),
@@ -55,7 +65,7 @@ export default async function handler(req, res) {
 
   const { error: errUpd } = await sb
     .from('candidatos')
-    .update({ status: 'segunda_entrevista_agendada', atualizado_em: new Date().toISOString() })
+    .update({ status: 'segunda_entrevista_agendada', atualizado_em: new Date().toISOString(), vaga_id: vagaId })
     .eq('id', id);
   if (errUpd) {
     res.status(500).send(errUpd.message);
@@ -73,7 +83,7 @@ export default async function handler(req, res) {
   const rodada2Existente = (candidato.entrevistas || []).find((e) => e.rodada === 2);
   const campos = {
     candidato_id: id,
-    vaga_id: candidato.vaga_id,
+    vaga_id: vagaId,
     data,
     hora,
     status: 'agendada',

@@ -239,6 +239,7 @@ export default function FichaCandidato({ candidato, vaga, vagas, gerentes, geren
               <AvaliarForm
                 candidato={candidato}
                 gerentes={gerentes}
+                vagas={vagas}
                 unidades={unidades}
                 unidadeSugeridaId={vaga?.unidade_id}
                 onCancel={() => setAvaliando(false)}
@@ -334,6 +335,7 @@ export default function FichaCandidato({ candidato, vaga, vagas, gerentes, geren
                   <ReagendarRodada2Form
                     candidato={candidato}
                     gerentes={gerentes}
+                    vagas={vagas}
                     unidades={unidades}
                     unidadeSugeridaId={vaga?.unidade_id}
                     onCancel={() => setReagendandoRodada2(false)}
@@ -404,6 +406,8 @@ export default function FichaCandidato({ candidato, vaga, vagas, gerentes, geren
               <DefinirEquipeForm
                 candidato={candidato}
                 gerentes={gerentesComerciais}
+                vagas={vagas}
+                gerenteSugeridoId={pessoaCorretor?.superior_id || candidato.entrevistaRodada2?.gerente_id || vaga?.gerente_id}
                 unidades={unidades}
                 unidadeSugeridaId={pessoaCorretor?.unidade_id || vaga?.unidade_id}
                 onCancel={() => setDefinindoEquipe(false)}
