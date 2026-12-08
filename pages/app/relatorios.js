@@ -9,6 +9,7 @@ import {
   mesAnterior,
   mesSeguinte,
   calcularFunilAgrupado,
+  calcularFunilLeads,
   calcularTurnover,
   contratadosEDesligadosDoMes,
   pct,
@@ -64,6 +65,56 @@ function FunilCaptacao({ linha }) {
             </div>
           );
         })}
+      </div>
+    </div>
+  );
+}
+
+// Funil de leads (situação de hoje): Total → Abordados → Responderam → Convertidos, com a
+// conversão de cada etapa sobre a anterior e as leituras em texto calculadas com esses números.
+function FunilLeads({ funil }) {
+  const max = Math.max(1, ...funil.etapas.map((e) => e.valor));
+  return (
+    <div className="grid" style={{ gridTemplateColumns: '1.3fr 1fr', gap: 16, alignItems: 'start', marginBottom: 16 }}>
+      <div className="card card-pad">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          {funil.etapas.map((e, i) => {
+            const largura = e.valor ? Math.max(3, Math.round((e.valor / max) * 100)) : 0;
+            return (
+              <div key={e.label}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 12.6, marginBottom: 5 }}>
+                  <span>
+                    <span style={{ fontWeight: 600 }}>
+                      {i + 1}. {e.label}
+                    </span>
+                    {e.descricao ? <span style={{ color: 'var(--ink-soft)' }}> ({e.descricao})</span> : null}
+                  </span>
+                  <span className="num" style={{ color: 'var(--ink-soft)', whiteSpace: 'nowrap' }}>
+                    {e.valor.toLocaleString('pt-BR')}
+                    {e.taxa !== null ? ` · ${fmtPct(e.taxa)} ${e.base}` : ''}
+                  </span>
+                </div>
+                <div style={{ background: 'var(--surface-2)', borderRadius: 999, height: 10, overflow: 'hidden' }}>
+                  <div style={{ width: `${largura}%`, height: '100%', borderRadius: 999, background: 'var(--primary)' }} />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+      <div className="card card-pad">
+        <div style={{ fontSize: 12.6, fontWeight: 600, marginBottom: 10 }}>Leitura</div>
+        {funil.leituras.length === 0 ? (
+          <div style={{ fontSize: 12.6, color: 'var(--ink-soft)' }}>Nenhum lead nesse recorte.</div>
+        ) : (
+          <ul style={{ margin: 0, paddingLeft: 18, display: 'flex', flexDirection: 'column', gap: 8, fontSize: 12.8, lineHeight: 1.45 }}>
+            {funil.leituras.map((l) => (
+              <li key={l.titulo}>
+                <strong>{l.titulo}</strong> {l.texto}
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </div>
   );
@@ -271,6 +322,7 @@ export default function Relatorios({
   funilPorOrigem,
   funilTotal,
   funilFiltrado,
+  funilLeads,
   funilPorVaga,
   funilTotalVaga,
   vagasPorId,
@@ -357,6 +409,17 @@ export default function Relatorios({
         </div>
       </div>
       <FunilCaptacao linha={funilFiltrado} />
+
+      <div className="section-head">
+        <div>
+          <h2>Funil de leads</h2>
+          <p>
+            Situação de hoje, com todos os leads da base (não depende do mês escolhido)
+            {origemAtual ? ` — ${ORIGEM_LABEL[origemAtual]}` : ' — todas as origens'}. Cada taxa é sobre a etapa anterior.
+          </p>
+        </div>
+      </div>
+      <FunilLeads funil={funilLeads} />
 
       <div className="section-head">
         <div>
@@ -492,6 +555,9 @@ export async function getServerSideProps(context) {
   });
   const funilFiltrado = origemAtual ? funilOrigem.porCodigo.get(origemAtual) : funilOrigem.total;
 
+  // Funil de leads — situação atual da base (todos os meses), no mesmo recorte de origem/equipe.
+  const funilLeads = calcularFunilLeads(leads.filter((l) => !origemAtual || l.origem === origemAtual));
+
   // Por vaga — inclui `null` pra pegar quem ainda não tem vaga definida (ex.: candidatura geral),
   // senão esses registros somem da tabela sem aparecer nem na soma dela.
   const vagasOrdenadas = [...vagas].sort((a, b) => a.titulo.localeCompare(b.titulo, 'pt-BR'));
@@ -554,6 +620,7 @@ export async function getServerSideProps(context) {
       funilPorOrigem: funilOrigem.porChave,
       funilTotal: funilOrigem.total,
       funilFiltrado,
+      funilLeads,
       funilPorVaga: funilVaga.porChave,
       funilTotalVaga: funilVaga.total,
       vagasPorId,
