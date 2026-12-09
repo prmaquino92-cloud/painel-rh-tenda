@@ -50,7 +50,7 @@ const MENSAGEM_ABORDAGEM_POR_ORIGEM = {
   // pessoa se inscreveu. Tem prioridade sobre a regra por cidade (ver abordagemDoLead).
   pandape_sdr: (primeiroNome) => {
     const saudacao = primeiroNome ? `Olá, ${primeiroNome}! Tudo bem?` : 'Olá! Tudo bem?';
-    return `${saudacao} Aqui é o Pedro, do RH da Tenda Vendas! Vi sua candidatura para a vaga de SDR Imobiliário (pré-vendas) aqui da Tenda. Posso te contar rapidinho como funciona a oportunidade?`;
+    return `${saudacao} Aqui é o Pedro, do RH da Tenda Vendas! Encontrei seu perfil na nossa busca por profissionais de Porto Alegre e região e achei que você poderia se interessar pela nossa vaga de SDR Imobiliário Autônomo, na nossa loja da Av. Protásio Alves.\nA comissão é de 1,5% + bônus por pastas e visitas, paga em até 10 dias após o ato. Não precisa de experiência nem de CRECI, a gente treina!\nPosso te contar rapidinho como funciona? 😊`;
   },
 };
 
@@ -78,8 +78,8 @@ const CARD_ABORDAGEM = {
   poa: '/cards/vagas-poa.png',
   rafael: '/cards/corretor-comissao-2.png',
   geral: '/cards/corretor-e-corretora.png',
-  // Vaga SDR: usa o card geral até o Pedro mandar um card próprio.
-  pandape_sdr: '/cards/corretor-e-corretora.png',
+  // Vaga SDR Imobiliário Autônomo (Protásio), card enviado pelo Pedro em 09/12/2026.
+  pandape_sdr: '/cards/vaga-sdr.png',
 };
 
 // Copia a imagem do card pra área de transferência (como imagem de verdade, não como link),
