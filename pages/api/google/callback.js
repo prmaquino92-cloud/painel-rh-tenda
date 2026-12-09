@@ -1,5 +1,6 @@
 import { carregarUsuario } from '../../../lib/sessaoUsuario';
 import { exchangeCodeForTokens, fetchUserEmail, saveTokens } from '../../../lib/google';
+import { reenviarConvitesPendentes } from '../../../lib/conviteEntrevista';
 
 export default async function handler(req, res) {
   const usuario = await carregarUsuario(req);
@@ -29,7 +30,14 @@ export default async function handler(req, res) {
       email,
     });
 
-    res.writeHead(302, { Location: '/app/integracoes?conectado=1' });
+    // reconectou: manda agora os convites que falharam enquanto o Google estava desconectado
+    let resumo = { enviados: 0, falhas: 0 };
+    try {
+      resumo = await reenviarConvitesPendentes(`${proto}://${req.headers.host}`);
+    } catch (e) {
+      console.error('Erro ao reenviar convites pendentes:', e.message);
+    }
+    res.writeHead(302, { Location: `/app/integracoes?conectado=1&reenviados=${resumo.enviados}&falhas=${resumo.falhas}` });
     res.end();
   } catch (e) {
     res.writeHead(302, { Location: '/app/integracoes?erro=1' });
