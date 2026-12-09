@@ -31,6 +31,14 @@ function mensagemAbordagemPadrao(primeiroNome) {
   return `${saudacao}, tudo bem? Aqui é da Tenda Vendas! Vi seu cadastro e gostaria de conversar sobre a oportunidade de se tornar um corretor parceiro. Podemos falar agora?`;
 }
 
+// Vaga SDR Imobiliário Autônomo da Protásio Alves (texto aprovado pelo Pedro em 09/12/2026). Usada
+// pela origem "Pandapé - Vaga SDR" e, desde 09/12, por todos os leads de Porto Alegre, Alvorada e
+// Viamão (a vaga de Gerente de Porto Alegre foi desativada).
+function mensagemVagaSdr(primeiroNome) {
+  const saudacao = primeiroNome ? `Olá, ${primeiroNome}! Tudo bem?` : 'Olá! Tudo bem?';
+  return `${saudacao} Aqui é o Pedro, do RH da Tenda Vendas! Encontrei seu perfil na nossa busca por profissionais de Porto Alegre e região e achei que você poderia se interessar pela nossa vaga de SDR Imobiliário Autônomo, na nossa loja da Av. Protásio Alves.\nA comissão é de 1,5% + bônus por pastas e visitas, paga em até 10 dias após o ato. Não precisa de experiência nem de CRECI, a gente treina!\nPosso te contar rapidinho como funciona? 😊`;
+}
+
 // Origens com um texto de abordagem próprio (pedido pelo Pedro) em vez do padrão acima. A
 // função recebe o primeiro nome do lead (pode vir vazio) e devolve a mensagem já pronta.
 const MENSAGEM_ABORDAGEM_POR_ORIGEM = {
@@ -48,10 +56,7 @@ const MENSAGEM_ABORDAGEM_POR_ORIGEM = {
   // Quem se inscreveu na vaga "SDR Imobiliário Autônomo" do Pandapé (pedido do Pedro em
   // 09/12/2026). Esses leads vão pras vagas da Protásio, mas a abordagem fala da vaga em que a
   // pessoa se inscreveu. Tem prioridade sobre a regra por cidade (ver abordagemDoLead).
-  pandape_sdr: (primeiroNome) => {
-    const saudacao = primeiroNome ? `Olá, ${primeiroNome}! Tudo bem?` : 'Olá! Tudo bem?';
-    return `${saudacao} Aqui é o Pedro, do RH da Tenda Vendas! Encontrei seu perfil na nossa busca por profissionais de Porto Alegre e região e achei que você poderia se interessar pela nossa vaga de SDR Imobiliário Autônomo, na nossa loja da Av. Protásio Alves.\nA comissão é de 1,5% + bônus por pastas e visitas, paga em até 10 dias após o ato. Não precisa de experiência nem de CRECI, a gente treina!\nPosso te contar rapidinho como funciona? 😊`;
-  },
+  pandape_sdr: (primeiroNome) => mensagemVagaSdr(primeiroNome),
 };
 
 // Origens cuja abordagem vale antes da regra por cidade: a pessoa se inscreveu numa vaga
@@ -75,7 +80,8 @@ const MENSAGEM_ABORDAGEM_POR_VAGA = {
 // 02/12/2026); a escolha segue a mesma prioridade da mensagem (ver abordagemDoLead).
 const CARD_ABORDAGEM = {
   canoas: '/cards/vagas-canoas.png',
-  poa: '/cards/vagas-poa.png',
+  // POA, Alvorada e Viamão usam o card da vaga SDR desde 09/12/2026.
+  poa: '/cards/vaga-sdr.png',
   rafael: '/cards/corretor-comissao-2.png',
   geral: '/cards/corretor-e-corretora.png',
   // Vaga SDR Imobiliário Autônomo (Protásio), card enviado pelo Pedro em 09/12/2026.
@@ -121,9 +127,10 @@ function cidadeEspecialDaLocalidade(localidade) {
 }
 
 const CIDADES_ABORDAGEM_POA = ['Porto Alegre', 'Alvorada', 'Viamão'];
+// Porto Alegre, Alvorada e Viamão: mesma abordagem da vaga SDR (pedido do Pedro em 09/12/2026, que
+// desativou a vaga de Gerente de Porto Alegre; o texto não fala mais dessa vaga).
 function mensagemAbordagemPortoAlegre(primeiroNome) {
-  const saudacao = primeiroNome ? `Olá, ${primeiroNome}! Tudo bem?` : 'Olá! Tudo bem?';
-  return `${saudacao} Aqui é o Pedro, do RH da Tenda Vendas! Encontrei seu perfil na nossa busca por profissionais de Porto Alegre e região e achei que você poderia se interessar por uma das nossas vagas abertas: Corretor(a) de Imóveis ou Gerente Comercial Imobiliário.\nQual delas faz mais sentido pra você hoje? Se quiser conhecer as duas, te conto rapidinho como cada uma funciona. 😊`;
+  return mensagemVagaSdr(primeiroNome);
 }
 
 function cidadePoaDaLocalidade(localidade) {
