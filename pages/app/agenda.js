@@ -448,9 +448,9 @@ export default function Agenda({ entrevistas, bloqueios, googleConectado, pessoa
               </>
             ) : (
               <>
-                A integração com o Google Agenda (prmaquino92@gmail.com) ainda não foi autorizada — conecte em{' '}
+                <b>Google Agenda desconectado</b> (prmaquino92@gmail.com) — a autorização ainda não foi feita ou expirou. Conecte em{' '}
                 <a href="/app/integracoes">Integrações</a> para que os horários oferecidos ao candidato cruzem com sua agenda real e cada entrevista
-                já crie o evento com Google Meet automaticamente.
+                já crie o evento com Google Meet automaticamente. Ao reconectar, os convites que falharam são reenviados sozinhos.
               </>
             )}
           </div>
