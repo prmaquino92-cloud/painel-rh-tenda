@@ -45,7 +45,18 @@ const MENSAGEM_ABORDAGEM_POR_ORIGEM = {
     const saudacao = primeiroNome ? `Olá ${primeiroNome}` : 'Olá';
     return `${saudacao}, tudo bem? Aqui é da Tenda Vendas! Encontrei seu currículo disponível no Infojobs/Catho e, pelo seu perfil, achei que você tem bastante a ver com uma oportunidade que temos aqui pra corretor parceiro. Posso te contar mais?`;
   },
+  // Quem se inscreveu na vaga "SDR Imobiliário Autônomo" do Pandapé (pedido do Pedro em
+  // 09/12/2026). Esses leads vão pras vagas da Protásio, mas a abordagem fala da vaga em que a
+  // pessoa se inscreveu. Tem prioridade sobre a regra por cidade (ver abordagemDoLead).
+  pandape_sdr: (primeiroNome) => {
+    const saudacao = primeiroNome ? `Olá, ${primeiroNome}! Tudo bem?` : 'Olá! Tudo bem?';
+    return `${saudacao} Aqui é o Pedro, do RH da Tenda Vendas! Vi sua candidatura para a vaga de SDR Imobiliário (pré-vendas) aqui da Tenda. Posso te contar rapidinho como funciona a oportunidade?`;
+  },
 };
+
+// Origens cuja abordagem vale antes da regra por cidade: a pessoa se inscreveu numa vaga
+// específica, então a mensagem tem que falar dessa vaga, não da região.
+const ORIGENS_COM_PRIORIDADE = ['pandape_sdr'];
 
 // Vagas com uma mensagem de abordagem própria (pedido pelo Pedro), com prioridade sobre a
 // mensagem por origem acima — usada quando o lead já tem essa vaga definida (vaga_id), não
@@ -67,6 +78,8 @@ const CARD_ABORDAGEM = {
   poa: '/cards/vagas-poa.png',
   rafael: '/cards/corretor-comissao-2.png',
   geral: '/cards/corretor-e-corretora.png',
+  // Vaga SDR: usa o card geral até o Pedro mandar um card próprio.
+  pandape_sdr: '/cards/corretor-e-corretora.png',
 };
 
 // Copia a imagem do card pra área de transferência (como imagem de verdade, não como link),
@@ -121,11 +134,15 @@ function cidadePoaDaLocalidade(localidade) {
 
 
 // Escolhe a mensagem e o card da abordagem de um lead. Prioridade: vaga específica > cidade
-// (Canoas e região, depois Porto Alegre e região) > origem > padrão.
+// (Canoas e região, depois Porto Alegre e região) > origem > padrão. Exceção: as origens em
+// ORIGENS_COM_PRIORIDADE (vaga SDR) vêm logo depois da vaga específica, antes da cidade.
 function abordagemDoLead(nome, origem, vagaId, baseUrl, localidade) {
   const primeiroNome = (nome || '').trim().split(/\s+/)[0] || '';
   const mensagemPorVaga = vagaId && MENSAGEM_ABORDAGEM_POR_VAGA[vagaId];
   if (mensagemPorVaga) return { mensagem: mensagemPorVaga(primeiroNome, baseUrl), card: CARD_ABORDAGEM.canoas };
+  if (ORIGENS_COM_PRIORIDADE.includes(origem)) {
+    return { mensagem: MENSAGEM_ABORDAGEM_POR_ORIGEM[origem](primeiroNome), card: CARD_ABORDAGEM[origem] || CARD_ABORDAGEM.geral };
+  }
   if (cidadeEspecialDaLocalidade(localidade)) {
     return { mensagem: mensagemAbordagemCidadesEspeciais(primeiroNome), card: CARD_ABORDAGEM.canoas };
   }
