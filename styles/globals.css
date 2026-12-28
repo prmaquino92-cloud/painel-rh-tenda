@@ -219,7 +219,7 @@ select,.input{background:var(--surface);border:1px solid var(--border);border-ra
 .radio-toggle button.active{background:var(--primary-tint);border-color:var(--primary-soft);color:var(--primary-soft);}
 .slot-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}
 @media (max-width:420px){.slot-grid{grid-template-columns:repeat(2,1fr);}}
-.slot{padding:9px 6px;text-align:center;border:1px solid var(--border);border-radius:9px;background:var(--surface);font-size:12.5px;font-weight:600;cursor:pointer;}
+.slot{font-family:inherit;color:inherit;padding:9px 6px;text-align:center;border:1px solid var(--border);border-radius:9px;background:var(--surface);font-size:12.5px;font-weight:600;cursor:pointer;}
 .slot:hover{border-color:var(--primary-soft);}
 .slot.selected{background:var(--primary);border-color:var(--primary);color:#fff;}
 .slot.taken{opacity:.35;text-decoration:line-through;cursor:not-allowed;}

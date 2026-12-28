@@ -1,5 +1,5 @@
 import { supabaseAdmin } from '../../../lib/supabase';
-import { diasUteisDisponiveis, gerarHorarios, isSlotBloqueado, hhmmToMin, agoraSaoPaulo, dentroJanelaPrimeiraEntrevista } from '../../../lib/domain';
+import { diasUteisDisponiveis, gerarHorarios, isSlotBloqueado, hhmmToMin, agoraSaoPaulo, dentroJanelaPrimeiraEntrevista, DIAS_OFERECIDOS } from '../../../lib/domain';
 import { getBusyIntervals } from '../../../lib/google';
 
 // candidato não pode marcar um horário daqui a poucos minutos — exige pelo menos 1h de antecedência
@@ -37,7 +37,7 @@ export default async function handler(req, res) {
   const hojeTemHorarioValido =
     diasSemanaVaga.includes(agora.getUTCDay()) && horarios.some((h) => hhmmToMin(h) >= minutosAgora + ANTECEDENCIA_MIN);
 
-  const dias = diasUteisDisponiveis(diasSemanaVaga, 4, undefined, hojeTemHorarioValido);
+  const dias = diasUteisDisponiveis(diasSemanaVaga, DIAS_OFERECIDOS, undefined, hojeTemHorarioValido);
 
   // cruza com a disponibilidade real da agenda do Google (se conectada) — janela do primeiro
   // ao último dia candidato, cobrindo do início ao fim do expediente.
