@@ -39,6 +39,13 @@ function mensagemVagaSdr(primeiroNome) {
   return `${saudacao} Aqui é o Pedro, do RH da Tenda Vendas! Encontrei seu perfil na nossa busca por profissionais de Porto Alegre e região e achei que você poderia se interessar pela nossa vaga de SDR Imobiliário Autônomo, na nossa loja da Av. Protásio Alves.\nA comissão é de 1,5% + bônus por pastas e visitas, paga em até 10 dias após o ato. Não precisa de experiência nem de CRECI, a gente treina!\nPosso te contar rapidinho como funciona? 😊`;
 }
 
+// Vaga de Gerente Comercial Imobiliário de Canoas (pedido do Pedro em 28/12/2026): fala só dessa
+// vaga, com o card próprio dela, e já pergunta da experiência recente que a vaga pede.
+function mensagemVagaGerenteCanoas(primeiroNome) {
+  const saudacao = primeiroNome ? `Olá, ${primeiroNome}! Tudo bem?` : 'Olá! Tudo bem?';
+  return `${saudacao} Aqui é o Pedro, do RH da Tenda Vendas! Encontrei seu perfil na nossa busca por profissionais de Canoas e região e achei que você poderia se interessar pela nossa vaga de Gerente Comercial Imobiliário, na nossa loja de Canoas.\nA atuação é autônoma: você monta e lidera a sua própria equipe de corretores, com apoio do RH, e recebe 0,7% sobre o VGV de toda a equipe, pago em média em até 10 dias após a assinatura do contrato com a Tenda.\nVocê tem experiência recente na gerência de equipes de corretores? Se fizer sentido pra você, te conto rapidinho como funciona 😊`;
+}
+
 // Origens com um texto de abordagem próprio (pedido pelo Pedro) em vez do padrão acima. A
 // função recebe o primeiro nome do lead (pode vir vazio) e devolve a mensagem já pronta.
 const MENSAGEM_ABORDAGEM_POR_ORIGEM = {
@@ -71,6 +78,8 @@ const MENSAGEM_ABORDAGEM_POR_VAGA = {
   // Gestor(a) de Produto Imobiliário, Gravataí/RS: mesma abordagem de Canoas e região (pedido do
   // Pedro em 02/12/2026), com o card de vagas de Canoas.
   '0cbd676a-f3a4-41c7-a617-d88903a0a1ba': (primeiroNome) => mensagemAbordagemCidadesEspeciais(primeiroNome),
+  // Gerente Comercial Imobiliário - Canoas
+  '423dbed9-48d3-4414-a648-813d4b4b4c54': (primeiroNome) => mensagemVagaGerenteCanoas(primeiroNome),
 };
 
 // Card de divulgação (imagem) de cada abordagem, pra anexar junto da mensagem. O link do
@@ -86,6 +95,11 @@ const CARD_ABORDAGEM = {
   geral: '/cards/corretor-e-corretora.png',
   // Vaga SDR Imobiliário Autônomo (Protásio), card enviado pelo Pedro em 09/12/2026.
   pandape_sdr: '/cards/vaga-sdr.png',
+};
+
+// Card de cada vaga com mensagem própria. Vaga sem card aqui usa o de Canoas.
+const CARD_ABORDAGEM_POR_VAGA = {
+  '423dbed9-48d3-4414-a648-813d4b4b4c54': '/cards/gerente-canoas.png',
 };
 
 // Copia a imagem do card pra área de transferência (como imagem de verdade, não como link),
@@ -146,7 +160,9 @@ function cidadePoaDaLocalidade(localidade) {
 function abordagemDoLead(nome, origem, vagaId, baseUrl, localidade) {
   const primeiroNome = (nome || '').trim().split(/\s+/)[0] || '';
   const mensagemPorVaga = vagaId && MENSAGEM_ABORDAGEM_POR_VAGA[vagaId];
-  if (mensagemPorVaga) return { mensagem: mensagemPorVaga(primeiroNome, baseUrl), card: CARD_ABORDAGEM.canoas };
+  if (mensagemPorVaga) {
+    return { mensagem: mensagemPorVaga(primeiroNome, baseUrl), card: CARD_ABORDAGEM_POR_VAGA[vagaId] || CARD_ABORDAGEM.canoas };
+  }
   if (ORIGENS_COM_PRIORIDADE.includes(origem)) {
     return { mensagem: MENSAGEM_ABORDAGEM_POR_ORIGEM[origem](primeiroNome), card: CARD_ABORDAGEM[origem] || CARD_ABORDAGEM.geral };
   }
