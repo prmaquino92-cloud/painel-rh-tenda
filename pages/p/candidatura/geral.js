@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import Head from 'next/head';
 import { Icon } from '../../../components/icons';
+import EscolhaHorario from '../../../components/EscolhaHorario';
 
 // Link único e genérico de candidatura — não pertence a nenhuma vaga específica. Pedro define
 // depois, pelo painel, para qual vaga cada candidato que entrar por aqui vai. Por isso os campos
@@ -307,22 +308,7 @@ export default function CandidaturaGeral() {
             ) : dias.length === 0 ? (
               <p style={{ fontSize: 13, color: 'var(--ink-soft)' }}>Nenhum horário disponível no momento. Tente novamente mais tarde.</p>
             ) : (
-              dias.map((dia) => (
-                <div key={dia.iso} style={{ marginBottom: 16 }}>
-                  <div style={{ fontSize: 12.5, fontWeight: 700, marginBottom: 8 }}>{dia.label}</div>
-                  <div className="slot-grid">
-                    {dia.horarios.map((h) => {
-                      const selecionado = slotIso === dia.iso && slotHora === h.hora;
-                      const cls = !h.disponivel ? 'slot taken' : selecionado ? 'slot selected' : 'slot';
-                      return (
-                        <div key={h.hora} className={cls} onClick={() => escolherSlot(dia, h)}>
-                          {h.hora}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              ))
+              <EscolhaHorario dias={dias} slotIso={slotIso} slotHora={slotHora} onEscolher={escolherSlot} />
             )}
             <div style={{ display: 'flex', gap: 10, marginTop: 6 }}>
               <button className="btn btn-outline" type="button" onClick={() => setStep(1)}>

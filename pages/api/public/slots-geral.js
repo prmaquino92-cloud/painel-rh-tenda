@@ -1,5 +1,5 @@
 import { supabaseAdmin } from '../../../lib/supabase';
-import { diasUteisDisponiveis, gerarHorarios, isSlotBloqueado, hhmmToMin, agoraSaoPaulo, dentroJanelaPrimeiraEntrevista } from '../../../lib/domain';
+import { diasUteisDisponiveis, gerarHorarios, isSlotBloqueado, hhmmToMin, agoraSaoPaulo, dentroJanelaPrimeiraEntrevista, DIAS_OFERECIDOS } from '../../../lib/domain';
 import { getBusyIntervals } from '../../../lib/google';
 
 // Versão do /api/public/slots que não depende de nenhuma vaga — usada pelo link genérico de
@@ -29,7 +29,7 @@ export default async function handler(req, res) {
   const hojeTemHorarioValido =
     DIAS_SEMANA_PADRAO.includes(agora.getUTCDay()) && horarios.some((h) => hhmmToMin(h) >= minutosAgora + ANTECEDENCIA_MIN);
 
-  const dias = diasUteisDisponiveis(DIAS_SEMANA_PADRAO, 4, undefined, hojeTemHorarioValido);
+  const dias = diasUteisDisponiveis(DIAS_SEMANA_PADRAO, DIAS_OFERECIDOS, undefined, hojeTemHorarioValido);
 
   let busy = [];
   if (dias.length) {
