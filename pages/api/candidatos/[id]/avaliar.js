@@ -2,6 +2,7 @@ import { supabaseAdmin } from '../../../../lib/supabase';
 import { carregarUsuario, usuarioPodeAgirNaVaga } from '../../../../lib/sessaoUsuario';
 import { vagaEscolhidaValida } from '../../../../lib/vagaEscolhida';
 import { gerarToken } from '../../../../lib/domain';
+import { avancarPara2aEntrevista, completarParecer, voltarEtapa } from '../../../../lib/etapaCandidato';
 import { criarEventoPresencial } from '../../../../lib/google';
 
 export default async function handler(req, res) {
@@ -88,12 +89,21 @@ export default async function handler(req, res) {
       return;
     }
     const agora = new Date().toISOString();
-    const { error: errUpdAprovado } = await sb
-      .from('candidatos')
-      .update({ parecer: parecer || null, status: 'aprovado', atualizado_em: agora, vaga_id: vagaId })
-      .eq('id', id);
+    const { avancou, error: errUpdAprovado } = await avancarPara2aEntrevista(sb, id, {
+      parecer: parecer || null,
+      status: 'aprovado',
+      atualizado_em: agora,
+      vaga_id: vagaId,
+    });
     if (errUpdAprovado) {
       res.status(500).send(errUpdAprovado.message);
+      return;
+    }
+    if (!avancou) {
+      await completarParecer(sb, id, parecer);
+      // a 2ª entrevista já está registrada (ex.: envio repetido do mesmo formulário)
+      res.writeHead(302, { Location: '/app/candidatos' });
+      res.end();
       return;
     }
     const { error: errEntAprovado } = await sb.from('entrevistas').insert({
@@ -111,6 +121,7 @@ export default async function handler(req, res) {
       feedback_em: agora,
     });
     if (errEntAprovado) {
+      await voltarEtapa(sb, candidato);
       res.status(500).send(errEntAprovado.message);
       return;
     }
@@ -143,12 +154,21 @@ export default async function handler(req, res) {
     sb.from('unidades').select('id,nome,cidade,estado,endereco').eq('id', unidade_id).maybeSingle(),
   ]);
 
-  const { error: errUpd } = await sb
-    .from('candidatos')
-    .update({ parecer: parecer || null, status: 'segunda_entrevista_agendada', atualizado_em: new Date().toISOString(), vaga_id: vagaId })
-    .eq('id', id);
+  const { avancou, error: errUpd } = await avancarPara2aEntrevista(sb, id, {
+    parecer: parecer || null,
+    status: 'segunda_entrevista_agendada',
+    atualizado_em: new Date().toISOString(),
+    vaga_id: vagaId,
+  });
   if (errUpd) {
     res.status(500).send(errUpd.message);
+    return;
+  }
+  if (!avancou) {
+    await completarParecer(sb, id, parecer);
+    // a 2ª entrevista já está registrada (ex.: envio repetido do mesmo formulário)
+    res.writeHead(302, { Location: '/app/candidatos' });
+    res.end();
     return;
   }
 
@@ -177,6 +197,7 @@ export default async function handler(req, res) {
     .select()
     .single();
   if (errEnt) {
+    await voltarEtapa(sb, candidato);
     res.status(500).send(errEnt.message);
     return;
   }
