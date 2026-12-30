@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { PAPEL_LABEL } from '../lib/domain';
+import { useEnvioUnico } from '../lib/useEnvioUnico';
 
 // Gestor + vaga para quem o candidato está sendo encaminhado (2ª entrevista) ou contratado. A
 // vaga escolhida passa a ser a vaga do candidato, e é por ela (e pelo gestor) que os Relatórios
@@ -62,13 +63,14 @@ function GestorVagaFields({ gerentes, vagas, gerenteInicial, vagaInicial, labelG
 // (uma linha de tabela na lista de Candidatos, ou um card simples na ficha do candidato).
 export function AvaliarForm({ candidato, gerentes, vagas = [], unidades, unidadeSugeridaId, onCancel }) {
   const [decisao, setDecisao] = useState('segunda_entrevista');
+  const { enviando, onSubmit } = useEnvioUnico();
   const precisaGerenteEUnidade = decisao === 'segunda_entrevista' || decisao === 'aprovado_direto';
   // .field input{width:100%;padding:9px 11px;...} no CSS global vale pra qualquer <input> dentro
   // de um .field — inclusive esses radios, que sem isso ficam esticados e empurram o texto do
   // label pro canto. Reseta só o necessário pra virar uma bolinha de radio normal.
   const radioStyle = { width: 14, height: 14, padding: 0, border: 'none', flex: '0 0 auto' };
   return (
-    <form method="POST" action={`/api/candidatos/${candidato.id}/avaliar`} style={{ padding: '14px 16px' }}>
+    <form method="POST" action={`/api/candidatos/${candidato.id}/avaliar`} onSubmit={onSubmit} style={{ padding: '14px 16px' }}>
       <div className="field">
         <label>Sua avaliação da 1ª entrevista</label>
         <textarea name="parecer" placeholder="Como foi a conversa, pontos fortes, alertas..." defaultValue={candidato.parecer || ''} />
@@ -165,8 +167,8 @@ export function AvaliarForm({ candidato, gerentes, vagas = [], unidades, unidade
         </>
       ) : null}
       <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
-        <button className="btn btn-primary btn-sm" type="submit">
-          Salvar avaliação
+        <button className="btn btn-primary btn-sm" type="submit" disabled={enviando}>
+          {enviando ? 'Salvando...' : 'Salvar avaliação'}
         </button>
         {onCancel ? (
           <button className="btn btn-ghost btn-sm" type="button" onClick={onCancel}>
@@ -216,8 +218,9 @@ export function VagaForm({ candidato, vagas, onCancel }) {
 // com o gerente/unidade da 2ª entrevista anterior, caso tenha tido uma, pra só precisar trocar a
 // data/horário no caso mais comum (mesmo gerente, nova data).
 export function ReagendarRodada2Form({ candidato, gerentes, vagas = [], unidades, unidadeSugeridaId, onCancel }) {
+  const { enviando, onSubmit } = useEnvioUnico();
   return (
-    <form method="POST" action={`/api/candidatos/${candidato.id}/reagendar-rodada2`} style={{ padding: '14px 16px' }}>
+    <form method="POST" action={`/api/candidatos/${candidato.id}/reagendar-rodada2`} onSubmit={onSubmit} style={{ padding: '14px 16px' }}>
       <div className="hint" style={{ marginBottom: 10 }}>
         Marca uma nova 2ª entrevista presencial e reabre o candidato. Só existe uma 2ª entrevista por candidato no painel — a
         anterior (data/parecer do gerente) é substituída por essa nova.
@@ -256,8 +259,8 @@ export function ReagendarRodada2Form({ candidato, gerentes, vagas = [], unidades
         </div>
       </div>
       <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
-        <button className="btn btn-primary btn-sm" type="submit">
-          Marcar nova 2ª entrevista
+        <button className="btn btn-primary btn-sm" type="submit" disabled={enviando}>
+          {enviando ? 'Salvando...' : 'Marcar nova 2ª entrevista'}
         </button>
         {onCancel ? (
           <button className="btn btn-ghost btn-sm" type="button" onClick={onCancel}>

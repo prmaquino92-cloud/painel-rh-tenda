@@ -2,6 +2,7 @@ import { supabaseAdmin } from '../../../../lib/supabase';
 import { carregarUsuario, usuarioPodeAgirNaVaga } from '../../../../lib/sessaoUsuario';
 import { vagaEscolhidaValida } from '../../../../lib/vagaEscolhida';
 import { gerarToken } from '../../../../lib/domain';
+import { avancarPara2aEntrevista, voltarEtapa } from '../../../../lib/etapaCandidato';
 import { criarEventoPresencial } from '../../../../lib/google';
 
 // Reabre um candidato já descartado ("declinado") que voltou a ter chance — ex.: reapareceu e
@@ -63,12 +64,19 @@ export default async function handler(req, res) {
     sb.from('unidades').select('id,nome,cidade,estado,endereco').eq('id', unidade_id).maybeSingle(),
   ]);
 
-  const { error: errUpd } = await sb
-    .from('candidatos')
-    .update({ status: 'segunda_entrevista_agendada', atualizado_em: new Date().toISOString(), vaga_id: vagaId })
-    .eq('id', id);
+  const { avancou, error: errUpd } = await avancarPara2aEntrevista(sb, id, {
+    status: 'segunda_entrevista_agendada',
+    atualizado_em: new Date().toISOString(),
+    vaga_id: vagaId,
+  });
   if (errUpd) {
     res.status(500).send(errUpd.message);
+    return;
+  }
+  if (!avancou) {
+    // envio repetido do mesmo formulário: o primeiro já registrou a entrevista
+    res.writeHead(302, { Location: '/app/candidatos' });
+    res.end();
     return;
   }
 
@@ -105,6 +113,7 @@ export default async function handler(req, res) {
   if (rodada2Existente) {
     const { error: errEnt } = await sb.from('entrevistas').update(campos).eq('id', rodada2Existente.id);
     if (errEnt) {
+      await voltarEtapa(sb, candidato);
       res.status(500).send(errEnt.message);
       return;
     }
@@ -112,6 +121,7 @@ export default async function handler(req, res) {
   } else {
     const { data: entrevista, error: errEnt } = await sb.from('entrevistas').insert(campos).select().single();
     if (errEnt) {
+      await voltarEtapa(sb, candidato);
       res.status(500).send(errEnt.message);
       return;
     }
