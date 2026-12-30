@@ -7,6 +7,8 @@ import {
   garantirTokenReagendamento,
   baseUrlDaRequisicao,
   linkReagendamento,
+  encontrarLeadPorContato,
+  marcarLeadConvertido,
 } from '../../../lib/reagendamento';
 
 export default async function handler(req, res) {
@@ -29,6 +31,12 @@ export default async function handler(req, res) {
   if (leadToken) {
     const { data } = await db.from('leads').select('*').eq('token', leadToken).maybeSingle();
     lead = data || null;
+  }
+  // Sem link do lead (ex.: link da vaga mandado no WhatsApp): procura o lead pelo telefone/e-mail.
+  let leadPorContato = false;
+  if (!lead) {
+    lead = await encontrarLeadPorContato(db, { telefone, email });
+    leadPorContato = Boolean(lead);
   }
 
   // Mesma pessoa (telefone ou e-mail já cadastrado)? Então reaproveita a ficha dela em vez de
@@ -85,16 +93,13 @@ export default async function handler(req, res) {
         hora,
         lead: lead,
       });
-      if (lead) {
-        await db.from('leads').update({ status: 'convertido' }).eq('id', lead.id);
-        await db.from('lead_eventos').insert({
-          lead_id: lead.id,
-          tipo: 'candidatura_recebida',
-          status_anterior: lead.status,
-          status_novo: 'convertido',
-          observacao: 'Candidatura preenchida pelo próprio lead através do link (ficha de candidato já existente, reaproveitada).',
-        });
-      }
+      await marcarLeadConvertido(
+        db,
+        lead,
+        leadPorContato
+          ? 'Candidatura preenchida com o mesmo telefone/e-mail do lead (ficha de candidato já existente, reaproveitada).'
+          : 'Candidatura preenchida pelo próprio lead através do link (ficha de candidato já existente, reaproveitada).'
+      );
       res.status(200).json({
         ok: true,
         meetLink: r.meetLink,
@@ -133,16 +138,11 @@ export default async function handler(req, res) {
     return;
   }
 
-  if (lead) {
-    await db.from('leads').update({ status: 'convertido' }).eq('id', lead.id);
-    await db.from('lead_eventos').insert({
-      lead_id: lead.id,
-      tipo: 'candidatura_recebida',
-      status_anterior: lead.status,
-      status_novo: 'convertido',
-      observacao: 'Candidatura preenchida pelo próprio lead através do link.',
-    });
-  }
+  await marcarLeadConvertido(
+    db,
+    lead,
+    leadPorContato ? 'Candidatura preenchida com o mesmo telefone/e-mail do lead.' : 'Candidatura preenchida pelo próprio lead através do link.'
+  );
 
   const { data: entrevista, error: entErr } = await db
     .from('entrevistas')

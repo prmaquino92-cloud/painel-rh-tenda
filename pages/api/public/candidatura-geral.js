@@ -7,6 +7,8 @@ import {
   garantirTokenReagendamento,
   baseUrlDaRequisicao,
   linkReagendamento,
+  encontrarLeadPorContato,
+  marcarLeadConvertido,
 } from '../../../lib/reagendamento';
 
 // Versão do /api/public/candidatura que não exige uma vaga — usada pelo link genérico
@@ -35,6 +37,9 @@ export default async function handler(req, res) {
   // Mesma pessoa (telefone ou e-mail já cadastrado)? Então reaproveita a ficha dela em vez de
   // criar um candidato duplicado no painel.
   const existente = await encontrarCandidatoExistente(db, { telefone, email });
+  // Se a pessoa já é um lead (veio do WhatsApp/Pandapé e recebeu o link geral), vincula a
+  // candidatura a ele e marca o lead como convertido.
+  const lead = await encontrarLeadPorContato(db, { telefone, email });
 
   // revalida disponibilidade no servidor antes de gravar (evita corrida entre dois candidatos)
   const [{ data: bloqueios }, { data: jaOcupado }] = await Promise.all([
@@ -83,8 +88,9 @@ export default async function handler(req, res) {
         vagaTitulo: null,
         iso,
         hora,
-        lead: null,
+        lead,
       });
+      await marcarLeadConvertido(db, lead, 'Candidatura pelo link geral com o mesmo telefone/e-mail do lead (ficha de candidato já existente, reaproveitada).');
       res.status(200).json({
         ok: true,
         meetLink: r.meetLink,
@@ -112,7 +118,8 @@ export default async function handler(req, res) {
       facebook: facebook || null,
       vaga_id: null,
       status: 'entrevista_agendada',
-      origem: 'site',
+      origem: lead ? lead.origem : 'site',
+      lead_id: lead ? lead.id : null,
     })
     .select()
     .single();
@@ -121,6 +128,8 @@ export default async function handler(req, res) {
     res.status(500).json({ error: candErr.message });
     return;
   }
+
+  await marcarLeadConvertido(db, lead, 'Candidatura pelo link geral com o mesmo telefone/e-mail do lead.');
 
   const { data: entrevista, error: entErr } = await db
     .from('entrevistas')
